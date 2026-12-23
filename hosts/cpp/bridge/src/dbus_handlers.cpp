@@ -50,7 +50,19 @@ public:
     [[nodiscard]] std::string_view kind() const noexcept final { return "dbus"; }
 
 protected:
-    core::TaskScope scope_;
+    explicit OpeningResource(core::Scheduler& scheduler) : scheduler_(scheduler) {}
+
+    // A report from a child may free this handle, and a scope must not be destroyed from inside
+    // its own child: it goes on the next turn of the main loop.
+    ~OpeningResource() override {
+        scope_->request_stop();
+        scheduler_.post([scope = std::move(scope_)] {});
+    }
+
+    std::unique_ptr<core::TaskScope> scope_ = std::make_unique<core::TaskScope>();
+
+private:
+    core::Scheduler& scheduler_;
 };
 
 struct ProxyState {
@@ -69,13 +81,19 @@ core::Task<void> open_proxy(std::stop_token stop, std::weak_ptr<ProxyState> weak
                 events->emit("signal", Value::json(Json::array({name, arguments}).dump()));
             },
             stop);
-        const auto state = weak.lock();
-        if (!state) {
+        std::string properties;
+        if (const auto state = weak.lock()) {
+            state->proxy = std::move(proxy);
+            properties = state->proxy->properties().dump();
+        } else {
             co_return;
         }
-        state->proxy = std::move(proxy);
-        events->emit("properties", Value::json(state->proxy->properties().dump()));
-        events->emit("ready", Value());
+        // Each report may free the handle: nothing is held across it, and `ready` is dropped for
+        // a handle that was freed by the one before.
+        events->emit("properties", Value::json(std::move(properties)));
+        if (!weak.expired()) {
+            events->emit("ready", Value());
+        }
     } catch (const core::Error& error) {
         report_open_failure(events, error);
     }
@@ -85,9 +103,10 @@ core::Task<void> open_proxy(std::stop_token stop, std::weak_ptr<ProxyState> weak
 class ProxyResource final : public OpeningResource {
 public:
     ProxyResource(core::Scheduler& scheduler, platform::dbus::Bus bus, platform::dbus::Object at,
-                  Events events) {
-        scope_.spawn(open_proxy, std::weak_ptr<ProxyState>(state_), &scheduler, std::move(bus),
-                     std::move(at), std::move(events));
+                  Events events)
+        : OpeningResource(scheduler) {
+        scope_->spawn(open_proxy, std::weak_ptr<ProxyState>(state_), &scheduler, std::move(bus),
+                      std::move(at), std::move(events));
     }
 
     /// None until the proxy has opened.
@@ -183,10 +202,16 @@ core::Task<void> open_objects(std::stop_token stop, std::weak_ptr<ObjectsState> 
         };
         auto objects = co_await platform::dbus::Objects::open(
             *scheduler, std::move(connection), std::move(name), std::move(path), tell, stop);
+        Json tree;
         if (const auto again = weak.lock()) {
             again->objects = std::move(objects);
-            tell(again->objects->tree());
-            again->events->emit("ready", Value());
+            tree = again->objects->tree();
+        } else {
+            co_return;
+        }
+        tell(tree);
+        if (!weak.expired()) {
+            events->emit("ready", Value());
         }
     } catch (const core::Error& error) {
         report_open_failure(events, error);
@@ -197,13 +222,14 @@ core::Task<void> open_objects(std::stop_token stop, std::weak_ptr<ObjectsState> 
 class ObjectsResource final : public OpeningResource {
 public:
     ObjectsResource(Bridge& bridge, platform::dbus::Bus bus, std::string name, std::string path,
-                    std::optional<std::string> program, Events events) {
+                    std::optional<std::string> program, Events events)
+        : OpeningResource(bridge.scheduler()) {
         state_->program = std::move(program);
         state_->events = std::move(events);
         state_->scheduler = &bridge.scheduler();
         state_->pool = &bridge.pool();
-        scope_.spawn(open_objects, std::weak_ptr<ObjectsState>(state_), &scope_, std::move(bus),
-                     std::move(name), std::move(path));
+        scope_->spawn(open_objects, std::weak_ptr<ObjectsState>(state_), scope_.get(),
+                      std::move(bus), std::move(name), std::move(path));
     }
 
 private:
