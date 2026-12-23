@@ -189,8 +189,10 @@ if get_option('tests')
 
     main_test_exe = executable(
         'main_test',
+        'main/src/sensors_fake.cpp',
         'main/src/service_fakes.cpp',
         'main/src/system_fake.cpp',
+        'main/tests/sensors_fake_test.cpp',
         'main/tests/service_fakes_test.cpp',
         'main/tests/system_fake_test.cpp',
         include_directories: lunebar_inc,
@@ -205,6 +207,8 @@ if get_option('tests')
         'services/tests/feeds_test.cpp',
         'services/tests/published_test.cpp',
         'services/tests/registry_test.cpp',
+        'services/tests/sensors_hwmon_test.cpp',
+        'services/tests/sensors_service_test.cpp',
         'services/tests/system_proc_test.cpp',
         'services/tests/system_reading_test.cpp',
         'services/tests/system_service_test.cpp',
