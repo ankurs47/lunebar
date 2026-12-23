@@ -1,6 +1,8 @@
 ui_sources = files(
     'src/containers.cpp',
     'src/events.cpp',
+    'src/glyph.cpp',
+    'src/icons.cpp',
     'src/inspect.cpp',
     'src/methods.cpp',
     'src/property_binder.cpp',
@@ -16,12 +18,24 @@ gobject_dep = dependency('gobject-2.0', version: '>=2.74', include_type: 'system
 
 ui_deps = [core_dep, contract_dep, gtk_dep, gtkmm_dep, gobject_dep]
 
+# The embedded icons (`data/icons/`, shared with the Rust host), compiled into the library. A new
+# icon is listed in `icons.gresource.xml`; a test checks that every file there is.
+ui_icons = import('gnome').compile_resources(
+    'lunebar_icons',
+    'icons.gresource.xml',
+    source_dir: '../../../data/icons',
+    c_name: 'lunebar_icons',
+)
+
 ui_lib = static_library(
     'lunebar_ui',
     ui_sources,
+    ui_icons,
     include_directories: lunebar_inc,
     dependencies: ui_deps,
     cpp_args: lunebar_cpp_args,
+    # The generated resource source is one long string literal.
+    c_args: ['-Wno-overlength-strings'],
 )
 
 ui_dep = declare_dependency(

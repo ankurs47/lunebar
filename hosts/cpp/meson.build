@@ -152,10 +152,13 @@ if get_option('tests')
         'ui_test',
         'ui/tests/ui_main.cpp',
         'ui/tests/events_test.cpp',
+        'ui/tests/icons_test.cpp',
         'ui/tests/property_binder_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [ui_dep, dependency('catch2')],
-        cpp_args: lunebar_cpp_args,
+        cpp_args: lunebar_cpp_args + [
+            '-DLUNEBAR_ICON_DIR="@0@"'.format(meson.project_source_root() / '../../data/icons'),
+        ],
     )
     # Needs a display: it skips (77) outside tools/bench/run.sh.
     test('ui_tests', ui_test_exe)
