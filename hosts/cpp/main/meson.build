@@ -4,8 +4,10 @@
 main_sources = files(
     'src/environment.cpp',
     'src/fake_bus.cpp',
+    'src/fake_http.cpp',
     'src/main.cpp',
     'src/service_fakes.cpp',
+    'src/socket_server.cpp',
     'src/system_fake.cpp',
     'src/test_host.cpp',
 )
