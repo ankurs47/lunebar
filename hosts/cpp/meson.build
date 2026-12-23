@@ -227,8 +227,10 @@ if get_option('tests')
     platform_test_exe = executable(
         'platform_test',
         'platform/tests/platform_test.cpp',
+        'platform/tests/dbus_test.cpp',
         'platform/tests/dbus_variant_test.cpp',
-        include_directories: lunebar_inc,
+        'platform/tests/private_bus.cpp',
+        include_directories: [lunebar_inc, include_directories('platform/tests')],
         dependencies: [platform_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
@@ -283,6 +285,8 @@ if get_option('tests')
             '--allow-system', 'sigc++',
             '--allow-system', 'libsoup',
             '--allow-system', 'libsecret',
+            # D-Bus values cross as JSON.
+            '--allow-system', 'nlohmann/',
             # POSIX: a secret file is checked on the descriptor it is read from.
             '--allow-system', 'fcntl.h',
             '--allow-system', 'sys/stat.h',
