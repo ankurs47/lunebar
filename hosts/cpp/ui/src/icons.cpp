@@ -10,7 +10,7 @@
 #include <mutex>
 #include <string>
 
-extern "C" GResource* lunebar_icons_get_resource(void);
+extern "C" void lunebar_icons_register_resource(void);
 
 namespace lunebar::ui {
 
@@ -36,7 +36,7 @@ void register_icons() {
         throw HostError::failed("no display to show icons on");
     }
     static std::once_flag once;
-    std::call_once(once, [] { g_resources_register(lunebar_icons_get_resource()); });
+    std::call_once(once, lunebar_icons_register_resource);
     GtkIconTheme* theme = gtk_icon_theme_get_for_display(display);
     char** paths = gtk_icon_theme_get_resource_path(theme);
     bool added = false;

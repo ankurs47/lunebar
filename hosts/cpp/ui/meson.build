@@ -25,6 +25,8 @@ ui_icons = import('gnome').compile_resources(
     'icons.gresource.xml',
     source_dir: '../../../data/icons',
     c_name: 'lunebar_icons',
+    # Registered once by `register_icons`, not by a constructor that runs before `main`.
+    extra_args: ['--manual-register'],
 )
 
 ui_lib = static_library(
