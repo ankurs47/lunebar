@@ -3,6 +3,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <limits>
+#include <optional>
 #include <vector>
 
 using namespace lunebar::core;
@@ -45,6 +47,8 @@ TEST_CASE("a min above the data or max never inverts the range", "[core][plot]")
 
 TEST_CASE("an empty box or no finite value has no plot", "[core][plot]") {
     CHECK_FALSE(make({1}, kAuto, kAuto, false, 0, 10));
+    CHECK_FALSE(make({1}, kAuto, kAuto, false, std::nanf(""), 10));
+    CHECK_FALSE(make({1}, kAuto, kAuto, false, 10, INFINITY));
     CHECK_FALSE(make({}));
     CHECK_FALSE(make({kAuto, INFINITY}));
 }
