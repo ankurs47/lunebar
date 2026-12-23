@@ -48,12 +48,12 @@ struct Harness {
                                 contract::ValueArray args = {}) {
         auto asked = std::make_shared<Asked>();
         scope.spawn(
-            [](std::stop_token stop, IpcHandlers* handlers, IpcHandlers::Kind kind,
-               std::string name, contract::ValueArray args,
+            [](std::stop_token stop, IpcHandlers* handlers, IpcHandlers::Kind which,
+               std::string called, contract::ValueArray arguments,
                std::shared_ptr<Asked> out) -> core::Task<void> {
                 try {
-                    out->answer =
-                        co_await handlers->call(kind, std::move(name), std::move(args), stop);
+                    out->answer = co_await handlers->call(which, std::move(called),
+                                                          std::move(arguments), stop);
                 } catch (const core::Error&) {
                     out->cancelled = true;
                 }
