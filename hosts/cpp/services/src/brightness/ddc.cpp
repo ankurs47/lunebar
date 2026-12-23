@@ -44,7 +44,8 @@ struct Block {
 void note(Block& block, std::string_view key, std::string_view value) {
     if (key == "I2C bus") {
         constexpr std::string_view prefix = "/dev/i2c-";
-        block.bus = value.starts_with(prefix) ? unsigned_of(value.substr(prefix.size())) : std::nullopt;
+        block.bus =
+            value.starts_with(prefix) ? unsigned_of(value.substr(prefix.size())) : std::nullopt;
     } else if (key == "DRM connector" || key == "DRM_connector") {
         block.output = connector_name(value);
     } else if (key == "Monitor") {
