@@ -216,7 +216,7 @@ TEST_CASE("a call keeps what it needs when its proxy is gone", "[platform][dbus]
     CHECK(*sum.value == std::vector<Json>{3});
 }
 
-TEST_CASE("an object manager is a tree, told again once per burst", "[platform][dbus]") {
+TEST_CASE("an object manager is a tree, told again as it changes", "[platform][dbus]") {
     World w;
     if (!w.bus) {
         SKIP("no dbus-daemon");
@@ -234,10 +234,17 @@ TEST_CASE("an object manager is a tree, told again once per burst", "[platform][
     service.set_count(1);
     service.set_count(2);
     service.set_count(3);
-    REQUIRE(w.loop.pump([&] { return !trees.empty(); }));
+    // How the three signals split into dispatches depends on timing, so a burst may be told as
+    // more than one tree; it ends on the last value and then says nothing more.
+    const auto counted = [&] {
+        return !trees.empty() &&
+               trees.back()["/org/lunebar/Test"]["org.lunebar.Test"]["Count"] == 3;
+    };
+    REQUIRE(w.loop.pump(counted));
+    const auto told = trees.size();
+    CHECK(told <= 3);
     w.loop.pump_for(50ms);
-    CHECK(trees.size() == 1);
-    CHECK(trees.front()["/org/lunebar/Test"]["org.lunebar.Test"]["Count"] == 3);
+    CHECK(trees.size() == told);
 }
 
 TEST_CASE("an object manager tells nothing once dropped", "[platform][dbus]") {

@@ -66,7 +66,9 @@ core::Task<std::shared_ptr<const Interface>> JsonProxy::introspected(core::Sched
         {.name = proxy->get_name(), .path = proxy->get_object_path(), .iface = kIntrospectable},
         "Introspect", {}, CallMode::NoAutoStart, std::move(stop));
     Glib::Variant<Glib::ustring> xml;
-    reply.get_child(xml, 0);
+    if (reply.get_type_string() == "(s)") {
+        reply.get_child(xml, 0);
+    }
     if (!xml) {
         throw core::Error::failed("Introspect answered something else");
     }
