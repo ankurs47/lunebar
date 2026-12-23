@@ -6,11 +6,13 @@
 
 #include <map>
 
-typedef struct _GtkImage GtkImage;
+namespace Gtk {
+class Image;
+}
 
 namespace lunebar::bridge {
 
-/// The `icons` host functions: what a `GtkImage` shows (a theme name, a file, a glyph, an app's
+/// The `icons` host functions: what a `Gtk::Image` shows (a theme name, a file, a glyph, an app's
 /// icon), and the installed apps.
 class IconHandlers final : public contract::bindings::icons::Handlers {
 public:
@@ -25,8 +27,8 @@ public:
     [[nodiscard]] std::size_t waiting_count() const noexcept { return waiting_.size(); }
 
 private:
-    [[nodiscard]] GtkImage* image(std::uint32_t id) const;
-    void show_app(std::uint32_t id, GtkImage* target, std::string app_id);
+    [[nodiscard]] Gtk::Image& image(std::uint32_t id) const;
+    void show_app(std::uint32_t id, Gtk::Image& target, std::string app_id);
     [[nodiscard]] core::Task<void> show_app_when_read(std::uint32_t id, std::string app_id,
                                                       std::stop_token stop);
 
