@@ -1,5 +1,6 @@
 #include "test_host.hpp"
 
+#include "lunebar/bridge/ipc.hpp"
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/test_support.hpp"
 
@@ -34,9 +35,13 @@ using contract::Value;
 
 namespace {
 
-// The part of the test host that belongs to a layer of the C++ host that is not there yet.
-HostError unsupported(std::string_view function) {
-    return HostError::failed(std::format("{} is not in the C++ host yet", function));
+// What `lunebar msg` gets: the value, or the error JS answered with.
+core::Task<Value> answered(core::Task<bridge::IpcAnswer> asking) {
+    auto answer = co_await std::move(asking);
+    if (!answer) {
+        throw HostError::failed(answer.error());
+    }
+    co_return *std::move(answer);
 }
 
 std::filesystem::path make_temp_dir() {
@@ -197,9 +202,13 @@ Value TestHost::service_following(std::string name) {
     return fakes_.following(name);
 }
 
-// Each of these arrives with the layer it tests: IPC, the services, HTTP and sockets, D-Bus.
+// Each of these arrives with the layer it tests: the services, HTTP and sockets, D-Bus.
 Value TestHost::ipc_names() {
-    throw unsupported("ipc_names");
+    contract::ValueArray names;
+    for (auto& name : bridge_.ipc().names()) {
+        names.emplace_back(std::move(name));
+    }
+    return Value::array(std::move(names));
 }
 Value TestHost::server_send(std::uint32_t server, std::string text) {
     socket_server(server).send(text);
@@ -256,15 +265,15 @@ Value TestHost::dbus_calls(std::string path) {
     return bus_.calls(path);
 }
 
-core::Task<Value> TestHost::ipc_call(std::string /*name*/, contract::ValueArray /*args*/,
-                                     std::stop_token /*stop*/) {
-    throw unsupported("ipc_call");
-    co_return Value();
+core::Task<Value> TestHost::ipc_call(std::string name, contract::ValueArray args,
+                                     std::stop_token stop) {
+    return answered(bridge_.ipc().call(bridge::IpcHandlers::Kind::Handler, std::move(name),
+                                       std::move(args), std::move(stop)));
 }
-core::Task<Value> TestHost::ipc_run(std::string /*command*/, contract::ValueArray /*args*/,
-                                    std::stop_token /*stop*/) {
-    throw unsupported("ipc_run");
-    co_return Value();
+core::Task<Value> TestHost::ipc_run(std::string command, contract::ValueArray args,
+                                    std::stop_token stop) {
+    return answered(bridge_.ipc().call(bridge::IpcHandlers::Kind::Command, std::move(command),
+                                       std::move(args), std::move(stop)));
 }
 core::Task<Value> TestHost::dbus_service(std::stop_token /*stop*/) {
     co_return bus_.start(bridge_.buses());
