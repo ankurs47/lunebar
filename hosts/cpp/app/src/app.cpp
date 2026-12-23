@@ -16,6 +16,7 @@ using contract::Value;
 App::App(Parts parts)
     : scheduler_(parts.scheduler), make_bridge_(std::move(parts.make_bridge)),
       observer_(parts.observer), quit_(std::move(parts.quit)), styles_(parts.styles),
+      fullscreen_outputs_(std::move(parts.fullscreen_outputs)),
       windows_(std::move(parts.gtk_app), [this](const std::string& key) { closed(key); }) {
 }
 
@@ -208,9 +209,9 @@ void App::set_content(std::string_view key, Gtk::Widget& content) {
     windows_.set_content(key, content);
 }
 
-// Fullscreen windows hide bars too, once the compositors tell which outputs show one.
 void App::show_bars() {
-    tell_hidden(windows_.show(hides_.keys(), {}));
+    tell_hidden(windows_.show(hides_.keys(), fullscreen_outputs_ ? fullscreen_outputs_()
+                                                                 : std::set<std::string>()));
 }
 
 std::expected<void, std::string> App::hide_bars(core::HideAction action,

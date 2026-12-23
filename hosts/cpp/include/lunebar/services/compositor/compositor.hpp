@@ -6,9 +6,11 @@
 
 #include "lunebar/core/environment.hpp"
 #include "lunebar/core/scheduler.hpp"
+#include "lunebar/core/socket.hpp"
 #include "lunebar/core/task.hpp"
 #include "lunebar/platform/wayland/registry.hpp"
 #include "lunebar/services/compositor/backend.hpp"
+#include "lunebar/services/compositor/generic/outputs.hpp"
 
 #include <chrono>
 #include <expected>
@@ -23,6 +25,16 @@ namespace lunebar::services::compositor {
 /// The backend named by the environment (`docs/design/architecture.md`, "Selection"):
 /// `LUNEBAR_BACKEND` if set, else the first compositor whose socket variable is set, else generic.
 [[nodiscard]] std::string choose(const core::Environment& environment);
+
+class Compositor;
+
+/// The compositor over the backend `name` (from `choose`), which falls back to generic when it
+/// can't start; an unknown name is generic, logged. `connectors` names the outputs for generic.
+[[nodiscard]] std::shared_ptr<Compositor> make_compositor(std::string_view name,
+                                                          const core::Environment& environment,
+                                                          core::Scheduler& scheduler,
+                                                          core::SocketConnector& connector,
+                                                          generic::ConnectorsSource connectors);
 
 /// What the compositor's Wayland globals give whatever the backend: blur, window capture and idle
 /// inhibit. Probed once, for every backend.

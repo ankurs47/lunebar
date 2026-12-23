@@ -2,6 +2,8 @@
 #include "lunebar/services/compositor/compositor.hpp"
 #include "lunebar/services/compositor/fake.hpp"
 #include "lunebar/services/compositor/service.hpp"
+#include "lunebar/testing/fake_scheduler.hpp"
+#include "lunebar/testing/fake_socket_connector.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -199,4 +201,20 @@ TEST_CASE("commands read back as text", "[compositor]") {
           R"(MoveWindow { window: "w", workspace: "2" })");
     CHECK(Command::set_keyboard_layout(1).describe() == "SetKeyboardLayout(1)");
     CHECK(Command::of(Command::Kind::Quit).describe() == "Quit");
+}
+
+TEST_CASE("a compositor is made over the named backend, generic when there is none",
+          "[compositor]") {
+    testing::FakeScheduler scheduler;
+    testing::FakeSocketConnector sockets;
+    const auto named = [&](std::string_view name) {
+        return make_compositor(name, environment({}), scheduler, sockets,
+                               [] { return generic::Connectors{}; })
+            ->name();
+    };
+    CHECK(named("hyprland") == "hyprland");
+    CHECK(named("niri") == "niri");
+    CHECK(named("sway") == "sway");
+    CHECK(named("generic") == "generic");
+    CHECK(named("kde") == "generic");
 }

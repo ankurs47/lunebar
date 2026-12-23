@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -48,6 +49,9 @@ public:
         std::move_only_function<void()> quit;
         /// Null where there is no display styling (a test).
         ui::Styles* styles = nullptr;
+        /// The outputs showing a fullscreen window, which hide the bars that ask to; empty where
+        /// the compositor doesn't tell.
+        std::function<std::set<std::string>()> fullscreen_outputs;
     };
 
     explicit App(Parts parts);
@@ -111,6 +115,7 @@ private:
     ConfigObserver& observer_;
     std::move_only_function<void()> quit_;
     ui::Styles* styles_;
+    std::function<std::set<std::string>()> fullscreen_outputs_;
     core::ReloadState<std::shared_ptr<Runtime>> runtimes_;
     bool warned_no_match_ = false;
     // What a deferred call checks before it touches the app.

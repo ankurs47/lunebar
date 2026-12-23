@@ -1,5 +1,6 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/bars.hpp"
+#include "lunebar/ui/wayland.hpp"
 #include "lunebar/ui/weak_ref.hpp"
 #include "lunebar/ui/widgets.hpp"
 
@@ -57,6 +58,24 @@ Glib::RefPtr<Gdk::Monitor> some_monitor() {
 }
 
 } // namespace
+
+TEST_CASE("each output's connector is named by its wl_output id", "[ui][bars]") {
+    const auto connectors = ui::wayland_connectors();
+    const auto outputs = ui::describe_outputs();
+    REQUIRE_FALSE(outputs.items().empty());
+    REQUIRE(connectors.size() == outputs.items().size());
+    for (const auto& output : outputs.items()) {
+        const auto connector = *output.get("connector").as_str();
+        CHECK(std::ranges::any_of(connectors, [&](const auto& entry) {
+            return entry.second == connector && entry.first != 0;
+        }));
+    }
+}
+
+TEST_CASE("the Wayland display and layer shell are there", "[ui][bars]") {
+    CHECK(ui::wayland_display() != nullptr);
+    CHECK(ui::layer_shell_supported());
+}
 
 TEST_CASE("a placement is read from what the JS layer sends", "[ui][bars]") {
     const auto placement = ui::placement_from_value(placement_value());

@@ -48,6 +48,9 @@ public:
         /// Whether the icon theme has an icon of that name; none without a display. It runs on
         /// the main thread.
         std::function<bool(const std::string& name)> icon_in_theme;
+        /// Where the compositor's outputs get their connector names (GDK's monitors); the bar
+        /// sets it, and with it the compositor is the real one. Empty for `--test`.
+        services::compositor::generic::ConnectorsSource connectors;
     };
 
     explicit Environment(const Settings& settings);

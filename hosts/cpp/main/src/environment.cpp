@@ -79,9 +79,14 @@ Environment::Environment(const Settings& settings)
     if (settings.keyring) {
         keyring_.emplace(scheduler_);
     }
-    // The real backend is chosen when the bar starts the compositor; `--test` fakes this one.
-    compositor_ = std::make_shared<services::compositor::Compositor>(
-        std::make_shared<services::compositor::NoBackend>());
+    // `--test` fakes the compositor, so it has no backend until then.
+    const auto process = core::process_environment();
+    compositor_ =
+        settings.connectors
+            ? services::compositor::make_compositor(services::compositor::choose(process), process,
+                                                    scheduler_, sockets_, settings.connectors)
+            : std::make_shared<services::compositor::Compositor>(
+                  std::make_shared<services::compositor::NoBackend>());
     services_.add_always_on(services::compositor::CompositorService::make(compositor_));
     services_.add(services::battery::spec(scheduler_));
     services_.add(services::audio::spec(scheduler_));
