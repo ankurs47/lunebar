@@ -1,5 +1,7 @@
 #include "lunebar/ui/widgets.hpp"
 
+#include "wrapped.hpp"
+
 #include <gtkmm/grid.h>
 #include <gtkmm/label.h>
 
@@ -12,9 +14,8 @@ using contract::ValueArray;
 
 namespace {
 
-// gtkmm gives an empty string for what GTK has none of, and so does a tooltip of "": both are
-// nothing to show.
-Value text_or_null(const Glib::ustring& text) {
+// gtkmm gives "" for an unset tooltip, and a tooltip of "" is the same to GTK: both are none.
+Value tooltip(const Glib::ustring& text) {
     return text.empty() ? Value() : Value(std::string(text));
 }
 
@@ -51,7 +52,7 @@ Value children_of(Gtk::Widget& widget, const WidgetId& id_of) {
 } // namespace
 
 Value inspect(GtkWidget* c_widget, const WidgetId& id_of) {
-    auto& widget = *Glib::wrap(c_widget);
+    auto& widget = wrapped(c_widget);
     const auto* const label = dynamic_cast<Gtk::Label*>(&widget);
     const auto id = id_of(c_widget);
     return Value::object({
@@ -60,9 +61,10 @@ Value inspect(GtkWidget* c_widget, const WidgetId& id_of) {
         {"sensitive", widget.is_sensitive()},
         {"classes", css_classes(widget)},
         {"visible", widget.get_visible()},
-        {"text", label != nullptr ? text_or_null(label->get_text()) : Value()},
+        // A label always has text, even "".
+        {"text", label != nullptr ? Value(std::string(label->get_text())) : Value()},
         {"ellipsized", label != nullptr && label->get_ellipsize() != Pango::EllipsizeMode::NONE},
-        {"tooltip", text_or_null(widget.get_tooltip_text())},
+        {"tooltip", tooltip(widget.get_tooltip_text())},
         {"xalign", label != nullptr ? Value(static_cast<double>(label->get_xalign())) : Value()},
         {"cell", grid_cell(widget)},
         {"hexpand", widget.compute_expand(Gtk::Orientation::HORIZONTAL)},

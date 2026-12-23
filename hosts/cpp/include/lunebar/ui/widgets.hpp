@@ -11,9 +11,9 @@ typedef struct _GtkWidget GtkWidget;
 
 namespace lunebar::ui {
 
-/// The `ui` functions that take a widget find its gtkmm wrapper, so gtkmm has to be set up first:
-/// `Gtk::Application`'s startup does it, and so does `Gtk::init_gtkmm_internals()` after
-/// `gtk_init`. Without it a widget is not recognized as a `Gtk::Image`, a `Gtk::Button`, etc.
+// The `ui` functions that take a widget find its gtkmm wrapper, so gtkmm has to be set up first:
+// `Gtk::Application`'s startup does it, and so does `Gtk::init_gtkmm_internals()` after
+// `gtk_init`. Without it a widget is not recognized as a `Gtk::Image`, a `Gtk::Button`, etc.
 
 /// A new widget of the primitive JS calls `type` (`box`, `label`, ...), with one reference that
 /// the caller owns. Throws `HostError::invalid` for an unknown type and `HostError::failed` when

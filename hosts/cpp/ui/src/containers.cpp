@@ -1,6 +1,8 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/widgets.hpp"
 
+#include "wrapped.hpp"
+
 #include <glibmm/binding.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
@@ -166,9 +168,9 @@ void detach(Gtk::Widget& child) {
 } // namespace
 
 void place(GtkWidget* c_parent, GtkWidget* c_child, GtkWidget* c_after) {
-    auto& parent = *Glib::wrap(c_parent);
-    auto& child = *Glib::wrap(c_child);
-    auto* const after = c_after != nullptr ? Glib::wrap(c_after) : nullptr;
+    auto& parent = wrapped(c_parent);
+    auto& child = wrapped(c_child);
+    auto* const after = c_after != nullptr ? &wrapped(c_after) : nullptr;
     // Checked before `child` moves: GTK would only log a critical, and by then the child is gone.
     if (after != nullptr && !is_slot_in(parent, *after)) {
         throw HostError::invalid("place: `after` is not a child of the container");
@@ -197,11 +199,11 @@ void place(GtkWidget* c_parent, GtkWidget* c_child, GtkWidget* c_after) {
 }
 
 void unparent(GtkWidget* child) {
-    detach(*Glib::wrap(child));
+    detach(wrapped(child));
 }
 
 void release(GtkWidget* c_widget) {
-    auto& widget = *Glib::wrap(c_widget);
+    auto& widget = wrapped(c_widget);
     if (auto* const window = dynamic_cast<Gtk::Window*>(&widget)) {
         window->destroy();
     } else {
