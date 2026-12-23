@@ -361,6 +361,8 @@ if get_option('tests')
             '--allow-system', 'pulse/',
             # TSan's annotations for a handoff through GLib, which TSan can't see into.
             '--allow-system', 'sanitizer/',
+            # Protocols GTK doesn't bind, on GDK's Wayland connection.
+            '--allow-system', 'wayland-client',
             # D-Bus values cross as JSON.
             '--allow-system', 'nlohmann/',
             # POSIX: a secret file is checked on the descriptor it is read from.
