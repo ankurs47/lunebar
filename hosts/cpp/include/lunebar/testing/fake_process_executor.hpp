@@ -18,8 +18,8 @@ public:
         core::ProcessOutput output;
     };
 
-    using RunHandler = std::function<RunPlan(const core::ProcessSpec&)>;
-    using SpawnHandler = std::function<std::unique_ptr<core::ProcessStream>(
+    using RunHandler = std::move_only_function<RunPlan(const core::ProcessSpec&)>;
+    using SpawnHandler = std::move_only_function<std::unique_ptr<core::ProcessStream>(
         const core::ProcessSpec&, core::ProcessCallbacks)>;
 
     explicit FakeProcessExecutor(core::Scheduler& scheduler) noexcept : scheduler_(scheduler) {}

@@ -1,9 +1,9 @@
 #include "lunebar/contract/module_loader.hpp"
 
+#include "lunebar/core/lookup.hpp"
 #include "lunebar/core/path.hpp"
 #include "lunebar/core/text.hpp"
 
-#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <format>
@@ -114,15 +114,12 @@ core::Result<std::string> ModuleLoader::load(std::string_view name) {
     if (!source) {
         return std::unexpected(core::Error::failed(std::format("can't read {}", name)));
     }
-    if (std::ranges::find(loaded_, name) == loaded_.end()) {
-        loaded_.emplace_back(name);
-    }
+    core::push_unique(loaded_, name);
     return *std::move(source);
 }
 
 const EmbeddedFile* ModuleLoader::embedded(std::string_view path) const noexcept {
-    const auto it = std::ranges::find(embedded_, path, &EmbeddedFile::path);
-    return it == embedded_.end() ? nullptr : &*it;
+    return core::find_ptr(embedded_, path, &EmbeddedFile::path);
 }
 
 } // namespace lunebar::contract

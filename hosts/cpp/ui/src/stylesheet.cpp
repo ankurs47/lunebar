@@ -148,6 +148,7 @@ void Stylesheet::log_errors(const std::vector<ParseError>& errors) const {
 
 std::vector<std::string> Stylesheet::located(const std::vector<ParseError>& errors) const {
     std::vector<std::string> out;
+    out.reserve(errors.size());
     for (const auto& error : errors) {
         out.push_back(std::format("{}:{}: {}", file_name(error.file), error.line, error.message));
     }

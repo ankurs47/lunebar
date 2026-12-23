@@ -76,4 +76,8 @@ template <typename... Args>
     throw HostError(kind, std::format(fmt, std::forward<Args>(args)...));
 }
 
+/// Throws `HostError::invalid` unless `text` is free of NUL. For a string that goes to a C API
+/// reading to the first NUL: the rest would be dropped silently. `what` names the argument.
+void reject_nul(std::string_view text, std::string_view what);
+
 } // namespace lunebar::contract

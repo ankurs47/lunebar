@@ -1,5 +1,7 @@
 #include "lunebar/contract/list_diff.hpp"
 
+#include "lunebar/core/lookup.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -50,13 +52,12 @@ public:
 
     [[nodiscard]] const Value* find(const Value& id) const {
         if (!index_) {
-            const auto it = std::ranges::find_if(
+            return core::find_ptr_if(
                 list_, [&id](const Value& item) { return same_value(id_of(item), id); });
-            return it == list_.end() ? nullptr : &*it;
         }
         const auto key = key_of(id);
-        const auto it = key ? index_->find(*key) : index_->end();
-        return it == index_->end() ? nullptr : it->second;
+        const auto* const found = key ? core::find_mapped(*index_, *key) : nullptr;
+        return found != nullptr ? *found : nullptr;
     }
 
 private:

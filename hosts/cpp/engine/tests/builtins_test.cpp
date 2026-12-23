@@ -26,7 +26,7 @@ TEST_CASE("the JS layer is embedded precompiled and the CSS as text", "[builtins
     REQUIRE(modules.embedded("lunebar/runtime/boot.js") != nullptr);
     const auto* base = modules.embedded("data/style/base.css");
     REQUIRE(base != nullptr);
-    REQUIRE(base->source.contains("{"));
+    REQUIRE(base->source.contains('{'));
     REQUIRE(base->bytecode.empty());
     REQUIRE(modules.embedded("lunebar/missing.js") == nullptr);
     REQUIRE_FALSE(modules.load(contract::kLayerModule));
@@ -54,7 +54,7 @@ TEST_CASE("every JS file is precompiled and the version matches the engine", "[b
 TEST_CASE("the precompiled layer loads: its graph links and only the host is missing",
           "[builtins]") {
     contract::EngineHost host(contract::ModuleLoader(builtins::embedded_files()),
-                              [](contract::Uncaught, contract::JsError) {});
+                              [](contract::Uncaught, const contract::JsError&) {});
     const auto engine = engine::make_quickjs_engine(host);
     const auto result = engine->import(contract::kLayerModule);
     // Evaluating the layer needs `__host`, which this host does not have; what must not happen is

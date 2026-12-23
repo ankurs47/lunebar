@@ -247,8 +247,8 @@ TEST_CASE("widgets are built, classed and placed in order, and freeing one takes
     REQUIRE(f.records.size() == 9);
     CHECK(f.records[0] == "ABC");
     CHECK(f.records[1] == "CAB");
-    CHECK(f.records[2].find("hot") != std::string::npos);
-    CHECK(f.records[2].find("big") == std::string::npos);
+    CHECK(f.records[2].contains("hot"));
+    CHECK_FALSE(f.records[2].contains("big"));
     CHECK(f.records[3] == "[false,true,false]");
     CHECK(f.records[4] == "A");
     CHECK(f.records[5] == "CA");

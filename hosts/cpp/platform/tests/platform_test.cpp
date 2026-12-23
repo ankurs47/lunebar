@@ -5,6 +5,7 @@
 #include "lunebar/platform/gio_file_watcher.hpp"
 #include "lunebar/platform/gio_process_executor.hpp"
 #include "lunebar/platform/gio_socket_connector.hpp"
+#include "lunebar/platform/glib_owned.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
 #include "lunebar/platform/posix_secret_files.hpp"
@@ -609,7 +610,7 @@ TEST_CASE("run returns output that is not UTF-8, lossily, and input with a NUL w
     REQUIRE(loop.pump([&] { return output || failure; }));
     REQUIRE(output);
     CHECK(output->stdout_text.starts_with("calf\xEF\xBF\xBD"));
-    CHECK(output->stdout_text.find("3") != std::string::npos);
+    CHECK(output->stdout_text.contains('3'));
     CHECK(output->stderr_text == "bad\xEF\xBF\xBD");
 }
 
@@ -645,7 +646,7 @@ TEST_CASE("a handler that frees the stream during stderr ends it without an exit
     stream = executor.spawn({.argv = {"/no/such/program"}},
                             {.on_stdout = nullptr,
                              .on_stderr = [&](std::string_view) { stream.reset(); },
-                             .on_exit = [&](int, std::optional<std::string>) { ++exits; }});
+                             .on_exit = [&](int, const std::optional<std::string>&) { ++exits; }});
     loop.pump_for(100ms);
     CHECK(stream == nullptr);
     CHECK(exits == 0);
@@ -778,7 +779,7 @@ TEST_CASE("a socket sends what is written, in order, even before it is connected
         listener.path,
         {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
          .on_data = [](std::string_view) {},
-         .on_end = [](std::optional<std::string>) {}});
+         .on_end = [](const std::optional<std::string>&) {}});
     connection->write("ping\n"); // waits for the connection
     REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
     connection->write("pong\n");
@@ -813,8 +814,8 @@ struct SecretDir {
     SecretDir(const SecretDir&) = delete;
     SecretDir& operator=(const SecretDir&) = delete;
 
-    std::filesystem::path write(const std::string& name, const std::string& text,
-                                std::filesystem::perms mode) const {
+    [[nodiscard]] std::filesystem::path write(const std::string& name, const std::string& text,
+                                              std::filesystem::perms mode) const {
         const auto path = dir / name;
         std::ofstream(path) << text;
         std::filesystem::permissions(path, mode, std::filesystem::perm_options::replace);
@@ -920,7 +921,7 @@ TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform]
         "/no/such/dir/x.sock",
         {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
          .on_data = [&others](std::string_view) { ++others; },
-         .on_end = [&others](std::optional<std::string>) { ++others; }});
+         .on_end = [&others](const std::optional<std::string>&) { ++others; }});
     REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
     CHECK(ready->has_value());
     loop.pump_for(20ms);
@@ -936,9 +937,10 @@ TEST_CASE("a destroyed socket connection reports nothing more", "[platform][sock
     int reports = 0;
     {
         const auto connection = connector.connect(
-            listener.path, {.on_ready = [&reports](std::optional<std::string>) { ++reports; },
-                            .on_data = [&reports](std::string_view) { ++reports; },
-                            .on_end = [&reports](std::optional<std::string>) { ++reports; }});
+            listener.path,
+            {.on_ready = [&reports](const std::optional<std::string>&) { ++reports; },
+             .on_data = [&reports](std::string_view) { ++reports; },
+             .on_end = [&reports](const std::optional<std::string>&) { ++reports; }});
         REQUIRE(loop.pump([&reports] { return reports == 1; }));
     }
     const int peer = ::accept(listener.fd, nullptr, nullptr);
@@ -961,8 +963,11 @@ public:
         soup_server_add_handler(server_, "/stall", &LocalServer::stall, nullptr, nullptr);
         soup_server_add_websocket_handler(server_, "/ws", nullptr, nullptr, &LocalServer::socket,
                                           this, nullptr);
-        GError* error = nullptr;
-        REQUIRE(soup_server_listen_local(server_, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, &error));
+        platform::OwnedError error;
+        const bool listening = soup_server_listen_local(server_, 0, SOUP_SERVER_LISTEN_IPV4_ONLY,
+                                                        std::out_ptr(error)) != FALSE;
+        INFO((error ? error->message : "no error"));
+        REQUIRE(listening);
         GSList* uris = soup_server_get_uris(server_);
         port_ = static_cast<guint>(g_uri_get_port(static_cast<GUri*>(uris->data)));
         g_slist_free_full(uris, reinterpret_cast<GDestroyNotify>(g_uri_unref));
@@ -1109,8 +1114,7 @@ TEST_CASE("an http client says why a request could not be made", "[platform][htt
     platform::SoupHttpClient client(sched, "lunebar-test", std::nullopt);
     LocalServer server;
     const auto ask = [&](const std::string& method, const std::string& url,
-                         std::chrono::milliseconds timeout,
-                         std::vector<std::pair<std::string, std::string>> headers = {}) {
+                         std::chrono::milliseconds timeout, core::StringPairs headers = {}) {
         return send(loop, client,
                     {.method = method,
                      .url = url,
@@ -1221,12 +1225,12 @@ TEST_CASE("a websocket handler can free its own connection", "[platform][websock
         {.url = ws_url(server, "/ws"), .headers = {}, .protocols = {}, .max_message_bytes = 1024},
         {.on_ready = [&ready](std::optional<std::string> error) { ready = std::move(error); },
          .on_message =
-             [&connection, &messages, padding](std::string) {
+             [&connection, &messages, padding](const std::string&) {
                  connection.reset();
                  ++messages;
                  CHECK(padding.size() == 1000);
              },
-         .on_end = [](std::optional<std::string>) {}});
+         .on_end = [](const std::optional<std::string>&) {}});
     REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
     connection->send("hello");
     REQUIRE(loop.pump([&messages] { return messages > 0; }));

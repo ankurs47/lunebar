@@ -23,7 +23,7 @@ using core::ProcessSpec;
 
 namespace {
 
-constexpr gsize kChunk = 64 * 1024;
+constexpr gsize kChunk = gsize{64} * 1024;
 
 Glib::RefPtr<Gio::Subprocess> launch(const ProcessSpec& spec, bool pipe_stdin) {
     if (spec.argv.empty()) {

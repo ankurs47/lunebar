@@ -3,6 +3,7 @@
 #include "lunebar/bridge/bridge.hpp"
 #include "lunebar/contract/value.hpp"
 #include "lunebar/core/task.hpp"
+#include "lunebar/ui/weak_ref.hpp"
 
 #include <gtkmm/picture.h>
 
@@ -26,11 +27,9 @@ public:
     void set_file(std::uint32_t id, Gtk::Picture& picture, const contract::Value& value);
 
 private:
-    /// A picture that may be gone by the time its image is ready.
-    class WeakPicture;
-
+    /// A picture may be gone by the time its image is ready.
     core::Task<void> load(std::uint32_t id, std::uint64_t token, std::string source,
-                          std::shared_ptr<WeakPicture> picture);
+                          std::shared_ptr<ui::WeakRef<Gtk::Picture>> picture);
 
     Bridge& bridge_;
     /// The newest load asked of each picture, by handle; an older one that finishes later is

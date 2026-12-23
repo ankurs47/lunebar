@@ -4,6 +4,7 @@
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
 #include "lunebar/core/thread_pool.hpp"
+#include "lunebar/core/types.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -25,7 +26,7 @@ struct AppEntry {
     std::optional<std::string> icon;
     std::optional<std::string> wm_class;
     /// Desktop actions as `(id, name)`.
-    std::vector<std::pair<std::string, std::string>> actions;
+    StringPairs actions;
 
     bool operator==(const AppEntry&) const = default;
 };

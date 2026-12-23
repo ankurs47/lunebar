@@ -1,8 +1,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/bars.hpp"
+#include "lunebar/ui/weak_ref.hpp"
 #include "lunebar/ui/widgets.hpp"
-
-#include "weak_ref.hpp"
 
 #include <gtk4-layer-shell.h>
 
@@ -169,10 +168,10 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
 }
 
 TEST_CASE("a bar window outlives GTK destroying it, and is freed with the bar", "[ui][bars]") {
-    std::optional<WeakRef> weak;
+    std::optional<ui::WeakRef<Gtk::Window>> weak;
     {
         ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
-        weak.emplace(bar.window().gobj());
+        weak.emplace(bar.window());
         // As when the compositor closes the surface: GTK drops its own reference.
         bar.window().destroy();
         CHECK_FALSE(bar.shown());
@@ -182,7 +181,7 @@ TEST_CASE("a bar window outlives GTK destroying it, and is freed with the bar", 
 
 TEST_CASE("discarding a bar window frees its content", "[ui][bars]") {
     auto content = owned_label();
-    const WeakRef weak(content->gobj());
+    const ui::WeakRef weak(*content);
     {
         ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
         bar.set_content(content.get());

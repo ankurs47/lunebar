@@ -12,8 +12,8 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iostream>
 #include <iterator>
+#include <print>
 #include <set>
 #include <string>
 #include <vector>
@@ -42,8 +42,7 @@ void collect(const fs::path& root, std::string_view prefix,
     for (const auto& entry : fs::recursive_directory_iterator(root)) {
         const auto extension = entry.path().extension().string();
         if (!entry.is_regular_file() || extension.empty() ||
-            std::ranges::find(extensions, std::string_view(extension).substr(1)) ==
-                extensions.end()) {
+            !std::ranges::contains(extensions, std::string_view(extension).substr(1))) {
             continue;
         }
         const auto relative = fs::relative(entry.path(), root).generic_string();
@@ -182,7 +181,7 @@ int main(int argc, char** argv) {
         write_file(out_file, table_source(inputs, compiled));
         write_file(depfile, depfile_text(out_file, inputs, {js_dir, data_dir}));
     } catch (const std::exception& error) {
-        std::cerr << "embed_builtins: " << error.what() << "\n";
+        std::println(stderr, "embed_builtins: {}", error.what());
         return 1;
     }
     return 0;

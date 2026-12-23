@@ -26,7 +26,7 @@ WIRE_CPP_TYPES = {
     "string": "std::string",
     "opt_string": "std::optional<std::string>",
     "strings": "std::vector<std::string>",
-    "string_map": "std::vector<std::pair<std::string, std::string>>",
+    "string_map": "::lunebar::core::StringPairs",
     "list": "std::span<const ::lunebar::contract::Value>",
     "value": "const ::lunebar::contract::Value&",
     "rest": "std::span<const ::lunebar::contract::Value>",
@@ -134,7 +134,7 @@ def map_ts_type(
     elif ts == "unknown":
         cpp_t = "Value"
     elif ts == "Record<string, string>":
-        cpp_t = "std::vector<std::pair<std::string, std::string>>"
+        cpp_t = "::lunebar::core::StringPairs"
     elif ts == "Record<string, unknown>":
         cpp_t = "ValueObject"
     elif ts == "string[]":

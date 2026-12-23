@@ -200,10 +200,10 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1
         run: meson test -C hosts/cpp/build-${{ matrix.name }} --print-errorlogs
 
-  # clang-tidy over the C++ host. Findings are report only for now: counted per check in the job
-  # summary, and run-clang-tidy exits 0 on warnings. A run that cannot happen (no compile database,
-  # no config, a crash) fails the job. Findings block once the count is zero, by adding
-  # `-warnings-as-errors='*'` to the run.
+  # clang-tidy over the C++ host. Any finding fails the job (`-warnings-as-errors='*'`), and the job
+  # summary counts them per check. A run that cannot happen (no compile database, no config, a
+  # crash) fails it too. A check that does not fit is turned off in hosts/cpp/.clang-tidy, or a
+  # single line is marked `NOLINT(check)` with the reason.
   tidy:
     name: C++23 host clang-tidy
     runs-on: ubuntu-26.04
@@ -227,7 +227,7 @@ jobs:
           # A header's finding is reported once per file that includes it: count each once.
           # Keep run-clang-tidy's status for the end: the summary is written either way.
           status=0
-          run-clang-tidy -quiet -p build-tidy -j"$(nproc)" \
+          run-clang-tidy -quiet -warnings-as-errors='*' -p build-tidy -j"$(nproc)" \
             '/hosts/cpp/(core|contract|engine|platform|bridge|ui|testing|pick)/(src|tests)/.*\.cpp$' \
             > "$RUNNER_TEMP/tidy.txt" 2>&1 || status=$?
           grep -E '^[^ ]+:[0-9]+:[0-9]+: (warning|error): ' "$RUNNER_TEMP/tidy.txt" |

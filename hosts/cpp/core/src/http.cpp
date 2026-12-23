@@ -2,6 +2,8 @@
 
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/log.hpp"
+#include "lunebar/core/lookup.hpp"
+#include "lunebar/core/text.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -16,13 +18,6 @@ namespace {
 
 constexpr std::chrono::seconds kDefaultHold{60};
 constexpr std::chrono::seconds kLongestHold{3600};
-
-std::string lower(std::string_view text) {
-    std::string out(text);
-    std::ranges::transform(out, out.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return out;
-}
 
 std::string_view trimmed(std::string_view text) {
     while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front())) != 0) {
@@ -39,8 +34,9 @@ std::optional<std::chrono::seconds> retry_after_seconds(std::string_view value,
                                                         std::chrono::system_clock::time_point now) {
     value = trimmed(value);
     long long seconds = 0;
-    const auto* end = value.data() + value.size();
-    const auto parsed = std::from_chars(value.data(), end, seconds);
+    const auto* const begin = std::to_address(value.begin());
+    const auto* const end = std::to_address(value.end());
+    const auto parsed = std::from_chars(begin, end, seconds);
     if (parsed.ec == std::errc() && parsed.ptr == end && seconds >= 0) {
         return std::chrono::seconds(seconds);
     }
@@ -75,12 +71,9 @@ std::chrono::seconds http_hold_for(unsigned status, std::optional<std::string_vi
     return std::min(wait.value_or(std::chrono::seconds(0)), kLongestHold);
 }
 
-std::optional<std::string_view>
-find_header(const std::vector<std::pair<std::string, std::string>>& headers,
-            std::string_view name) {
-    const auto wanted = lower(name);
+std::optional<std::string_view> find_header(const StringPairs& headers, std::string_view name) {
     for (const auto& [key, value] : headers) {
-        if (lower(key) == wanted) {
+        if (equals_ignore_ascii_case(key, name)) {
             return std::string_view(value);
         }
     }
@@ -98,17 +91,17 @@ std::string url_host(std::string_view url) {
         url.remove_prefix(at + 1);
     }
     if (url.starts_with('[')) {
-        return lower(url.substr(0, url.find(']') + 1));
+        return ascii_lower(url.substr(0, url.find(']') + 1));
     }
-    return lower(url.substr(0, url.find(':')));
+    return ascii_lower(url.substr(0, url.find(':')));
 }
 
 Task<HttpResponse> HoldingHttpClient::send(HttpRequest request, std::stop_token stop) {
     const auto host = url_host(request.url);
     const auto now = scheduler_.now();
     std::erase_if(held_, [now](const auto& entry) { return entry.second <= now; });
-    if (const auto held = held_.find(host); held != held_.end()) {
-        const auto left = std::chrono::duration_cast<std::chrono::seconds>(held->second - now);
+    if (const auto* const until = find_mapped(held_, host)) {
+        const auto left = std::chrono::duration_cast<std::chrono::seconds>(*until - now);
         throw Error::failed(std::format("{} asked to wait: {} s more", host, left.count() + 1));
     }
     const auto method = request.method;

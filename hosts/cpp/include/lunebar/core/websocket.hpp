@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lunebar/core/types.hpp"
+
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -14,7 +16,7 @@ namespace lunebar::core {
 /// What a WebSocket is opened with.
 struct WebSocketRequest {
     std::string url;
-    std::vector<std::pair<std::string, std::string>> headers;
+    StringPairs headers;
     std::vector<std::string> protocols;
     /// The largest message accepted, in bytes; a bigger one closes the connection.
     std::uint32_t max_message_bytes = 0;

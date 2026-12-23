@@ -64,7 +64,7 @@ void Bridge::install_host_functions() {
 }
 
 Bridge::~Bridge() {
-    LUNEBAR_PRE(host_ == nullptr || !host_->is_running(),
+    LUNEBAR_PRE(!(host_ != nullptr && host_->is_running()),
                 "a bridge is destroyed while JS is running; defer it with Scheduler::post");
     const auto engine = std::exchange(engine_, nullptr);
     if (engine) {

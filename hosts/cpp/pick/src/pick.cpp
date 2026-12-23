@@ -1,5 +1,7 @@
 #include "lunebar/pick/pick.hpp"
 
+#include "lunebar/core/lookup.hpp"
+
 #include <format>
 #include <jq.h>
 #include <limits>
@@ -106,8 +108,8 @@ thread_local std::unordered_map<std::string, State> compiled;
 
 std::expected<jq_state*, Failure> compiled_program(std::string_view program) {
     const std::string key(program);
-    if (const auto found = compiled.find(key); found != compiled.end()) {
-        return found->second.get();
+    if (const auto* const found = core::find_mapped(compiled, key)) {
+        return found->get();
     }
     auto state = compile(key);
     if (!state) {

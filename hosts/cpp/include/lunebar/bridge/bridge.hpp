@@ -72,7 +72,7 @@ struct RuntimeInfo {
     std::filesystem::path config_dir;
     std::filesystem::path home_dir;
     std::string hostname;
-    std::vector<std::pair<std::string, std::string>> env;
+    core::StringPairs env;
     std::optional<std::filesystem::path> test_file;
     bool display = false;
 };
@@ -104,7 +104,7 @@ struct Options {
     std::move_only_function<void(Registrar&)> register_functions;
     std::ostream& out;
     std::ostream& err;
-    std::function<std::chrono::system_clock::time_point()> wall_clock = [] {
+    std::move_only_function<std::chrono::system_clock::time_point() const> wall_clock = [] {
         return std::chrono::system_clock::now();
     };
 };

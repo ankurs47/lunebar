@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <mutex>
 #include <string>
+#include <utility>
 
 extern "C" void lunebar_icons_register_resource(void);
 
@@ -39,7 +40,7 @@ void register_icons() {
     std::call_once(once, lunebar_icons_register_resource);
     const auto theme = Gtk::IconTheme::get_for_display(display);
     const auto paths = theme->get_resource_path();
-    if (std::ranges::find(paths, kPrefix) == paths.end()) {
+    if (!std::ranges::contains(paths, kPrefix)) {
         theme->add_resource_path(kPrefix);
     }
 }
@@ -61,8 +62,8 @@ void show_file(Gtk::Image& image, const std::filesystem::path& path) {
 }
 
 void show_glyph(Gtk::Image& image, std::int64_t codepoint) {
-    if (codepoint < 0 || codepoint > G_MAXUINT32 ||
-        !g_unichar_validate(static_cast<gunichar>(codepoint))) {
+    if (codepoint < 0 || std::cmp_greater(codepoint, G_MAXUINT32) ||
+        g_unichar_validate(static_cast<gunichar>(codepoint)) == FALSE) {
         throw HostError::invalid("not a codepoint");
     }
     image.set(Glyph::create(static_cast<char32_t>(codepoint), image.get_pango_context()));

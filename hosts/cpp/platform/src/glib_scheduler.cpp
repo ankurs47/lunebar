@@ -12,13 +12,23 @@ namespace lunebar::platform {
 
 namespace {
 
-/// A callback from GLib is a C boundary: nothing may unwind into the main loop.
-void run_job(std::move_only_function<void()>& job) noexcept {
-    core::c_boundary([&job]() { job(); },
-                     [](const core::Error& err) noexcept {
-                         core::log_error("scheduler", "task failed: {}", err.what());
-                     });
-}
+/// A job, shared because a `sigc::slot` needs a copyable functor and the job is move-only. Running
+/// it is a C boundary from GLib: nothing may unwind into the main loop.
+class SharedJob {
+public:
+    explicit SharedJob(std::move_only_function<void()> job)
+        : job_(std::make_shared<std::move_only_function<void()>>(std::move(job))) {}
+
+    void run() const noexcept {
+        core::c_boundary([this]() { (*job_)(); },
+                         [](const core::Error& err) noexcept {
+                             core::log_error("scheduler", "task failed: {}", err.what());
+                         });
+    }
+
+private:
+    std::shared_ptr<std::move_only_function<void()>> job_;
+};
 
 } // namespace
 
@@ -45,12 +55,11 @@ bool GlibScheduler::on_owner_thread() const noexcept {
 }
 
 void GlibScheduler::post(std::move_only_function<void()> fn) {
-    // `sigc::slot` needs a copyable functor, so the move-only job is shared.
-    auto job = std::make_shared<std::move_only_function<void()>>(std::move(fn));
+    const SharedJob job(std::move(fn));
     auto source = Glib::IdleSource::create();
     source->set_priority(G_PRIORITY_DEFAULT);
     source->connect([job]() {
-        run_job(*job);
+        job.run();
         return false;
     });
     source->attach(context_);
@@ -76,12 +85,12 @@ int glib_priority(core::IdlePriority priority) noexcept {
 core::TimerId GlibScheduler::idle(core::IdlePriority priority, std::move_only_function<void()> fn) {
     LUNEBAR_PRE(on_owner_thread(), "GlibScheduler::idle belongs to the owner thread");
     const core::TimerId id = next_id_++;
-    auto job = std::make_shared<std::move_only_function<void()>>(std::move(fn));
+    const SharedJob job(std::move(fn));
     auto source = Glib::IdleSource::create();
     source->set_priority(glib_priority(priority));
     source->connect([this, id, job]() {
         timers_.erase(id);
-        run_job(*job);
+        job.run();
         return false;
     });
     timers_.emplace(id, source);
@@ -96,11 +105,11 @@ core::TimerId GlibScheduler::after(std::chrono::milliseconds delay,
     const auto millis =
         std::clamp<std::int64_t>(delay.count(), 0, std::numeric_limits<unsigned>::max());
 
-    auto job = std::make_shared<std::move_only_function<void()>>(std::move(fn));
+    const SharedJob job(std::move(fn));
     auto source = Glib::TimeoutSource::create(static_cast<unsigned>(millis));
     source->connect([this, id, job]() {
         timers_.erase(id);
-        run_job(*job);
+        job.run();
         return false;
     });
     // Tracked before it is attached, so a timer that captures `this` is never left untracked.

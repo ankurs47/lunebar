@@ -27,7 +27,7 @@ struct LocatedProperty {
 class PropertyBinder {
 public:
     /// The widget JS holds under `id`; throws `HostError::invalid` when there is none.
-    using WidgetLookup = std::function<Gtk::Widget&(std::uint32_t id)>;
+    using WidgetLookup = std::move_only_function<Gtk::Widget&(std::uint32_t id) const>;
 
     explicit PropertyBinder(WidgetLookup lookup) : lookup_(std::move(lookup)) {}
 

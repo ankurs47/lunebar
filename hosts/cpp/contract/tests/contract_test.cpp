@@ -110,6 +110,17 @@ TEST_CASE("HostError maps kinds to JS error names and translates core::Error",
     REQUIRE(obj.get("reason").as_str() == "Offline");
 }
 
+TEST_CASE("reject_nul names the argument and passes text without NUL", "[contract][host_error]") {
+    CHECK_NOTHROW(reject_nul("a label", "a name"));
+    try {
+        reject_nul(std::string("a\0b", 3), "a name");
+        FAIL("a NUL was accepted");
+    } catch (const HostError& error) {
+        CHECK(error.kind() == HostErrorKind::Invalid);
+        CHECK(std::string(error.what()) == "a name can't hold a NUL character");
+    }
+}
+
 TEST_CASE("Value conversions, key order, and Args validation", "[contract][value]") {
     const Value obj = Value::object({
         {"first", Value(1)},
@@ -142,8 +153,7 @@ TEST_CASE("Value conversions, key order, and Args validation", "[contract][value
     REQUIRE(args.string(1) == "hello");
     REQUIRE(!args.opt_string(2).has_value());
     REQUIRE(args.strings(3) == std::vector<std::string>{"a", "b"});
-    REQUIRE(args.string_map(4) ==
-            std::vector<std::pair<std::string, std::string>>{{"k1", "v1"}, {"k2", "v2"}});
+    REQUIRE(args.string_map(4) == lunebar::core::StringPairs{{"k1", "v1"}, {"k2", "v2"}});
     REQUIRE_THROWS_AS(args.string_map(5), HostError);
     REQUIRE_THROWS_AS(args.string(0), HostError);
 }

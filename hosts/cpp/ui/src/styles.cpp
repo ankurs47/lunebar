@@ -169,7 +169,9 @@ void Styles::report_errors() {
     }
     if (errors != reported_) {
         reported_ = errors;
-        on_errors_(errors);
+        if (on_errors_) {
+            on_errors_(errors);
+        }
     }
 }
 
@@ -177,7 +179,7 @@ void Styles::report_errors() {
 // the caller's own copy lives in the watch's callback, and `watch_files` may drop that watch.
 void Styles::reload(std::filesystem::path changed) { // NOLINT(performance-unnecessary-value-param)
     for (auto* sheet : sheets_->all()) {
-        if (std::ranges::find(sheet->files(), changed) != sheet->files().end()) {
+        if (std::ranges::contains(sheet->files(), changed)) {
             sheet->load();
         }
     }

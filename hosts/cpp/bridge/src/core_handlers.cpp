@@ -3,6 +3,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/assert.hpp"
 #include "lunebar/core/log.hpp"
+#include "lunebar/core/lookup.hpp"
 
 #include <climits>
 
@@ -96,10 +97,7 @@ Value CoreHandlers::handle_counts() {
 }
 
 Value CoreHandlers::track_module(std::string path) {
-    auto& tracked = bridge_.tracked_;
-    if (std::ranges::find(tracked, path) == tracked.end()) {
-        tracked.push_back(std::move(path));
-    }
+    core::push_unique(bridge_.tracked_, std::move(path));
     return {};
 }
 

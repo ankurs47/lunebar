@@ -1,5 +1,7 @@
 #include "lunebar/core/icons.hpp"
 
+#include "lunebar/core/lookup.hpp"
+
 #include <algorithm>
 #include <array>
 #include <system_error>
@@ -35,8 +37,8 @@ std::optional<std::filesystem::path> IconOverrides::file(std::string_view name) 
     if (name.empty() || name.contains('/') || name.contains('\0')) {
         return std::nullopt;
     }
-    if (const auto known = found_.find(name); known != found_.end()) {
-        return known->second;
+    if (const auto* const known = find_mapped(found_, name)) {
+        return *known;
     }
     std::optional<std::filesystem::path> path;
     for (const std::string_view extension : std::array{"svg", "png"}) {

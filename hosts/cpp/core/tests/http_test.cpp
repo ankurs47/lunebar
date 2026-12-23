@@ -32,12 +32,11 @@ TEST_CASE("url_host is the lower-case host", "[core][http]") {
     CHECK(url_host("https://Example.COM/a?b#c") == "example.com");
     CHECK(url_host("http://user:pw@host:8080/x") == "host");
     CHECK(url_host("http://[::1]:80/") == "[::1]");
-    CHECK(url_host("nonsense") == "");
+    CHECK(url_host("nonsense").empty());
 }
 
 TEST_CASE("headers are found by any case", "[core][http]") {
-    const std::vector<std::pair<std::string, std::string>> headers{{"content-type", "a"},
-                                                                   {"x", "b"}};
+    const lunebar::core::StringPairs headers{{"content-type", "a"}, {"x", "b"}};
     CHECK(lunebar::core::find_header(headers, "Content-Type") == "a");
     CHECK_FALSE(lunebar::core::find_header(headers, "y"));
 }

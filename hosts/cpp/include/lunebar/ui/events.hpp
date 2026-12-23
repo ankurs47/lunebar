@@ -33,7 +33,7 @@ private:
 };
 
 /// What an event reports with: its value, or null for one that carries none.
-using EventSink = std::function<void(contract::Value)>;
+using EventSink = std::move_only_function<void(contract::Value)>;
 
 /// Calls `send` when `widget` has the event `event`:
 ///  - `clicked`: a button's primary click, which keyboard activation also emits;
@@ -57,7 +57,7 @@ void emit_event(Gtk::Widget& widget, std::string_view event, const contract::Val
 /// The few widget methods that are not properties, by GTK's names: a grid's `attach(child, column,
 /// row, width)`, a level bar's `add_offset_value(name, value)` and `remove_offset_value(name)`, a
 /// stack's `add_named(child, name)`. `child_of` finds the widget a handle names.
-using WidgetOf = std::function<Gtk::Widget&(std::uint32_t)>;
+using WidgetOf = std::move_only_function<Gtk::Widget&(std::uint32_t) const>;
 void invoke_method(Gtk::Widget& widget, std::string_view method,
                    std::span<const contract::Value> values, const WidgetOf& child_of);
 

@@ -3,29 +3,26 @@
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/text.hpp"
+#include "lunebar/platform/glib_owned.hpp"
 
 #include "soup_message.hpp"
 
 #include <giomm/cancellable.h>
+#include <glibmm/bytes.h>
 
 #include <format>
 #include <libsoup/soup.h>
+#include <memory>
 
 namespace lunebar::platform {
 
 namespace {
 
-struct Unref {
-    void operator()(SoupWebsocketConnection* connection) const noexcept {
-        g_object_unref(connection);
-    }
-};
-
 /// One connection's state. The signal handlers get it as a raw pointer, so they are disconnected
 /// before it goes (`close`), and the pending connect holds it by `shared_ptr`.
 struct Session : std::enable_shared_from_this<Session> {
     Glib::RefPtr<Gio::Cancellable> cancellable = Gio::Cancellable::create();
-    std::unique_ptr<SoupWebsocketConnection, Unref> connection;
+    Owned<SoupWebsocketConnection> connection;
     core::WebSocketCallbacks callbacks;
     core::ScopedTimer timeout;
     std::vector<gulong> handlers;
@@ -58,19 +55,17 @@ struct Session : std::enable_shared_from_this<Session> {
             throw core::Error::failed("the connection is closed");
         }
         // By length: `send_text` stops at a NUL, which a message may hold.
-        const std::unique_ptr<GBytes, decltype(&g_bytes_unref)> bytes(
-            g_bytes_new(text.data(), text.size()), g_bytes_unref);
+        const auto bytes = Glib::Bytes::create(text.data(), text.size());
         soup_websocket_connection_send_message(connection.get(), SOUP_WEBSOCKET_DATA_TEXT,
-                                               bytes.get());
+                                               bytes->gobj());
     }
 
     void opened(GObject* source, GAsyncResult* result) {
         timeout = {};
-        GError* error = nullptr;
-        std::unique_ptr<SoupWebsocketConnection, Unref> made(
-            soup_session_websocket_connect_finish(SOUP_SESSION(source), result, &error));
-        const std::string why = error != nullptr ? error->message : "";
-        g_clear_error(&error);
+        OwnedError error;
+        Owned<SoupWebsocketConnection> made(soup_session_websocket_connect_finish(
+            SOUP_SESSION(source), result, std::out_ptr(error)));
+        const std::string why = error ? error->message : "";
         if (closed) {
             return;
         }
@@ -179,6 +174,7 @@ SoupWebSocketClient::connect(core::WebSocketRequest request, core::WebSocketCall
             }
         }));
     std::vector<char*> protocols; // libsoup takes them mutable, though it only reads them
+    protocols.reserve(request.protocols.size() + 1);
     for (auto& protocol : request.protocols) {
         protocols.push_back(protocol.data());
     }

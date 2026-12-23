@@ -34,7 +34,7 @@ public:
 
     /// Runs on the worker of each read once it has decided whether to fail, and before it
     /// answers: a test holds a read open here. Set before the first read.
-    std::function<void()> while_reading;
+    std::move_only_function<void()> while_reading;
 
     [[nodiscard]] std::vector<core::AppEntry> read() override {
         reads_.fetch_add(1);
@@ -68,7 +68,7 @@ public:
     std::vector<std::string> launched; // "id" or "id#action"
 
     void launch(std::string_view id, std::optional<std::string_view> action) override {
-        if (std::ranges::find(known, id) == known.end()) {
+        if (!std::ranges::contains(known, id)) {
             throw core::Error::failed("no app '" + std::string(id) + "'");
         }
         launched.push_back(std::string(id) + (action ? "#" + std::string(*action) : ""));

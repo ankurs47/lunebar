@@ -36,4 +36,10 @@ HostError HostError::from_core(const core::Error& err) {
     std::unreachable();
 }
 
+void reject_nul(std::string_view text, std::string_view what) {
+    if (text.contains('\0')) {
+        throw HostError::invalid(std::format("{} can't hold a NUL character", what));
+    }
+}
+
 } // namespace lunebar::contract

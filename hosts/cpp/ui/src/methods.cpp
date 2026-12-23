@@ -22,9 +22,7 @@ namespace {
 // A name GTK reads to its first NUL: `label\0x` would be `label`.
 std::string name_arg(const Args& args, std::size_t index) {
     auto name = args.string(index);
-    if (name.contains('\0')) {
-        throw HostError::invalid("a name can't hold a NUL character");
-    }
+    contract::reject_nul(name, "a name");
     return name;
 }
 

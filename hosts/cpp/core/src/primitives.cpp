@@ -1,5 +1,6 @@
 #include "lunebar/core/primitives.hpp"
 
+#include <exception>
 #include <utility>
 
 namespace lunebar::core {
@@ -36,7 +37,7 @@ void ReadyGate::mark_failed(const Error& err) {
         return;
     }
     state_->status = State::Status::Failed;
-    state_->failure = err;
+    state_->failure = std::make_exception_ptr(err);
     for (const auto& waiter : std::exchange(state_->waiters, {})) {
         waiter.done.set_error(err);
     }
@@ -44,7 +45,7 @@ void ReadyGate::mark_failed(const Error& err) {
 
 void ReadyGate::reset() {
     state_->status = State::Status::Pending;
-    state_->failure.reset();
+    state_->failure = nullptr;
 }
 
 Task<void> ReadyGate::wait(Scheduler& scheduler, std::stop_token stop) {
@@ -52,7 +53,7 @@ Task<void> ReadyGate::wait(Scheduler& scheduler, std::stop_token stop) {
         co_return;
     }
     if (state_->status == State::Status::Failed) {
-        throw *state_->failure;
+        std::rethrow_exception(state_->failure);
     }
     co_await await_callback<void>(
         scheduler, std::move(stop), [state = state_](const Completion<void>& done) {

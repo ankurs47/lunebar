@@ -171,7 +171,7 @@ private:
     std::stop_token stop_;
     Start start_;
     std::shared_ptr<detail::AsyncOpState<T>> state_;
-    std::optional<std::stop_callback<std::function<void()>>> stop_callback_;
+    std::optional<std::stop_callback<std::move_only_function<void()>>> stop_callback_;
 };
 
 /// Bridges a callback-driven operation into a coroutine.

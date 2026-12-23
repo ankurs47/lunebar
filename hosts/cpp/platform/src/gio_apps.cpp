@@ -5,6 +5,7 @@
 #include <giomm/desktopappinfo.h>
 
 #include <format>
+#include <functional>
 
 namespace lunebar::platform {
 
@@ -68,16 +69,19 @@ void GioAppLauncher::launch(std::string_view id, std::optional<std::string_view>
     }
     // GIO only warns about an unknown action.
     const auto actions = info->list_actions();
-    if (std::ranges::find(actions, Glib::ustring(std::string(*action))) == actions.end()) {
+    if (!std::ranges::contains(actions, Glib::ustring(std::string(*action)))) {
         throw core::Error::failed(std::format("{} has no action '{}'", id, *action));
     }
     info->launch_action(std::string(*action), context);
 }
 
-AppChangeWatcher::AppChangeWatcher(std::function<void()> on_change)
-    : monitor_(Gio::AppInfoMonitor::get()),
-      connection_(
-          monitor_->signal_changed().connect([on_change = std::move(on_change)] { on_change(); })) {
+AppChangeWatcher::AppChangeWatcher(std::move_only_function<void()> on_change)
+    : on_change_(std::move(on_change)), monitor_(Gio::AppInfoMonitor::get()),
+      connection_(monitor_->signal_changed().connect([this] {
+          if (on_change_) {
+              on_change_();
+          }
+      })) {
 }
 
 AppChangeWatcher::~AppChangeWatcher() {

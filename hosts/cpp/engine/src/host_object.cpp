@@ -7,6 +7,8 @@
 
 #include <format>
 #include <memory>
+#include <span>
+#include <tuple>
 
 namespace lunebar::engine {
 
@@ -24,8 +26,8 @@ std::vector<contract::Value> arguments_of(JSContext* ctx, const HostBinding& bin
                                           JSValueConst* argv) {
     std::vector<contract::Value> values;
     try {
-        for (int i = 0; i < argc; ++i) {
-            values.push_back(from_js(ctx, argv[i]));
+        for (const JSValueConst argument : std::span(argv, static_cast<std::size_t>(argc))) {
+            values.push_back(from_js(ctx, argument));
         }
     } catch (const core::Error& error) {
         throw HostError::invalid(std::format("{}: {}", binding.name, error.what()));
@@ -77,7 +79,7 @@ void install_host_function(EngineState& state, JSValueConst host, contract::Name
         JS_NewCClosure(ctx, call_host_function, name.c_str(), free_binding, 0, 0, binding.get());
     // The closure owns the binding once it exists, even when installing it then fails.
     if (!JS_IsException(function)) {
-        (void)binding.release();
+        std::ignore = binding.release();
     }
     set_function(ctx, host, name, function);
 }

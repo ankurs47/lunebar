@@ -20,7 +20,7 @@ namespace {
 // `{ id, name, icon, actions: [{ id, name }] }`, or null for no such app.
 Value entry_value(const std::optional<core::AppEntry>& entry) {
     if (!entry) {
-        return Value();
+        return {};
     }
     contract::ValueArray actions;
     for (const auto& [id, name] : entry->actions) {
@@ -82,7 +82,7 @@ Value IconHandlers::show_icon(std::uint32_t id, std::string kind, const Value& v
     } else {
         throw HostError::invalid(std::format("no kind '{}'", kind));
     }
-    return Value();
+    return {};
 }
 
 // The app's icon at once if the apps have been read; else the generic one until they are.
@@ -127,7 +127,7 @@ core::Task<void> IconHandlers::show_app_when_read(std::uint32_t id, std::string 
 }
 
 Value IconHandlers::glyph_covered(std::uint32_t codepoint) {
-    return Value(ui::glyph_covers(codepoint));
+    return {ui::glyph_covers(codepoint)};
 }
 
 Value IconHandlers::app_launch(std::string id, std::optional<std::string> action) {
@@ -138,7 +138,7 @@ Value IconHandlers::app_launch(std::string id, std::optional<std::string> action
     } catch (const core::Error& error) {
         throw HostError::failed(error.what());
     }
-    return Value();
+    return {};
 }
 
 core::Task<Value> IconHandlers::app_lookup(std::string app_id, std::stop_token stop) {

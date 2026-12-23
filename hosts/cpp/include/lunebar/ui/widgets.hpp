@@ -30,7 +30,7 @@ void unparent(Gtk::Widget& child);
 void release(Gtk::Widget& widget);
 
 /// The handle JS holds `widget` under, if it made it.
-using WidgetId = std::function<std::optional<std::uint32_t>(Gtk::Widget&)>;
+using WidgetId = std::move_only_function<std::optional<std::uint32_t>(Gtk::Widget&) const>;
 
 /// `{ id, type, sensitive, classes, visible, text, ellipsized, tooltip, xalign, cell, hexpand,
 /// checked, children }` for `widget` and everything under it, for tests to look at.

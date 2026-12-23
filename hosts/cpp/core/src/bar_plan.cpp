@@ -17,8 +17,7 @@ WindowPlan plan_windows(const std::vector<OpenWindow>& open, const std::vector<P
     }
     std::set<std::string> seen;
     for (const auto& placement : wanted) {
-        if (std::ranges::find(plan.keep, placement.key) == plan.keep.end() &&
-            seen.insert(placement.key).second) {
+        if (!std::ranges::contains(plan.keep, placement.key) && seen.insert(placement.key).second) {
             plan.create.push_back(placement);
         }
     }

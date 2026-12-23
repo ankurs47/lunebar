@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <format>
+#include <ranges>
 
 namespace lunebar::ui {
 
@@ -94,19 +95,19 @@ void place_on_layer(Gtk::Window& window, const core::WindowOptions& options,
     gtk_layer_set_layer(c_window, shell_layer(options.layer));
     gtk_layer_set_keyboard_mode(c_window, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
     // Report a closed surface instead of letting gtk-layer-shell remap it on another output.
-    gtk_layer_set_respect_close(c_window, true);
+    gtk_layer_set_respect_close(c_window, TRUE);
 }
 
 void anchor_to_edges(Gtk::Window& window, const core::WindowOptions& options) {
     auto* const c_window = window.gobj();
     gtk_layer_set_anchor(
-        c_window, options.bottom ? GTK_LAYER_SHELL_EDGE_BOTTOM : GTK_LAYER_SHELL_EDGE_TOP, true);
-    gtk_layer_set_anchor(c_window, GTK_LAYER_SHELL_EDGE_LEFT, true);
-    gtk_layer_set_anchor(c_window, GTK_LAYER_SHELL_EDGE_RIGHT, true);
+        c_window, options.bottom ? GTK_LAYER_SHELL_EDGE_BOTTOM : GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+    gtk_layer_set_anchor(c_window, GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+    gtk_layer_set_anchor(c_window, GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
     constexpr std::array edges{GTK_LAYER_SHELL_EDGE_TOP, GTK_LAYER_SHELL_EDGE_RIGHT,
                                GTK_LAYER_SHELL_EDGE_BOTTOM, GTK_LAYER_SHELL_EDGE_LEFT};
-    for (std::size_t i = 0; i < edges.size(); ++i) {
-        gtk_layer_set_margin(c_window, edges[i], options.margin[i]);
+    for (const auto [edge, margin] : std::views::zip(edges, options.margin)) {
+        gtk_layer_set_margin(c_window, edge, margin);
     }
 }
 

@@ -306,13 +306,14 @@ struct Fixture {
                 return slow(scheduler, contract::Args("slow", raw).i64(0), std::move(stop));
             });
         registrar.register_request(
-            "fails", [](std::span<const Value>, std::stop_token) { return failing(); });
+            "fails", [](std::span<const Value>, const std::stop_token&) { return failing(); });
         registrar.register_function("quit", [this](std::span<const Value>) {
             bridge->shutdown();
             return Value();
         });
         registrar.register_request(
-            "core_fails", [](std::span<const Value>, std::stop_token) { return core_failing(); });
+            "core_fails",
+            [](std::span<const Value>, const std::stop_token&) { return core_failing(); });
         registrar.register_subscription(
             "instant", [this](std::span<const Value>, contract::bindings::EventEmitter events) {
                 events.emit("ended", Value());
@@ -414,7 +415,7 @@ TEST_CASE("a spawned child's output, stderr and end reach JS in order, and the h
     child.install(f);
     f.import_ok("lunebar:/t/spawn.js");
     CHECK(child.spec.argv == std::vector<std::string>{"prog", "x"});
-    CHECK(child.spec.env == std::vector<std::pair<std::string, std::string>>{{"A", "b"}});
+    CHECK(child.spec.env == core::StringPairs{{"A", "b"}});
     CHECK(child.spec.stdin_pipe);
     CHECK(child.written == "hello\n");
     CHECK(f.processes.detached() == std::vector<std::vector<std::string>>{{"sleep", "1"}});
@@ -570,7 +571,7 @@ TEST_CASE("http sends the request and answers with the response and its pick", "
     const auto& first = f.http.sent().front();
     CHECK(first.method == "GET");
     CHECK(first.url == "http://x.test/a");
-    CHECK(first.headers == std::vector<std::pair<std::string, std::string>>{{"X-A", "1"}});
+    CHECK(first.headers == core::StringPairs{{"X-A", "1"}});
     CHECK(first.timeout == 2000ms);
 }
 
@@ -651,7 +652,7 @@ TEST_CASE("a websocket reports ready, each message with its id, and its end", "[
     REQUIRE(f.websockets.open().size() == 1);
     const auto opened = f.websockets.open().front();
     CHECK(opened.url == "wss://x.test/s");
-    CHECK(opened.headers == std::vector<std::pair<std::string, std::string>>{{"A", "b"}});
+    CHECK(opened.headers == core::StringPairs{{"A", "b"}});
     CHECK(opened.protocols == std::vector<std::string>{"v1"});
     CHECK(opened.max_message_bytes == 4096);
     f.websockets.ready();
@@ -705,7 +706,7 @@ TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {
                            R"(ended:{"error":null,"status":null,"stderr":""})",
                        });
     f.scheduler.run_until_idle();
-    CHECK(f.counts().find("streams") == std::string::npos);
+    CHECK_FALSE(f.counts().contains("streams"));
 }
 
 TEST_CASE("a socket can be written to", "[io]") {
@@ -733,7 +734,7 @@ TEST_CASE("a socket that cannot connect fails once and is forgotten", "[io]") {
     CHECK_THAT(f.records[0], Catch::Matchers::StartsWith(
                                  R"(err:{"name":"Error","message":"No such file or directory")"));
     f.scheduler.run_until_idle();
-    CHECK(f.counts().find("streams") == std::string::npos);
+    CHECK_FALSE(f.counts().contains("streams"));
 }
 
 TEST_CASE("freeing a socket closes it and it reports nothing", "[io]") {
@@ -946,7 +947,9 @@ TEST_CASE("a bad trailing id reports its real position") {
 
 namespace {
 std::vector<std::string> logged;
-void capture(core::LogLevel level, std::string_view target, std::string_view message) noexcept {
+// A log sink must not throw; running out of memory in a test is allowed to end it.
+void capture(core::LogLevel level, // NOLINT(bugprone-exception-escape)
+             std::string_view target, std::string_view message) noexcept {
     logged.push_back(std::format("{}|{}|{}", core::log_level_name(level), target, message));
 }
 

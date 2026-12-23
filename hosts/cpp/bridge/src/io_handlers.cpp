@@ -46,10 +46,9 @@ Value IoHandlers::spawn_detached(std::vector<std::string> argv) {
     return {};
 }
 
-std::unique_ptr<contract::Resource>
-IoHandlers::spawn(std::vector<std::string> argv,
-                  std::vector<std::pair<std::string, std::string>> env, bool input,
-                  EventEmitter events) {
+std::unique_ptr<contract::Resource> IoHandlers::spawn(std::vector<std::string> argv,
+                                                      core::StringPairs env, bool input,
+                                                      EventEmitter events) {
     // GLib asserts on an empty argv.
     if (argv.empty()) {
         throw HostError::invalid("argv is empty");
@@ -123,12 +122,12 @@ std::optional<std::string> text_field(const Value& fields, std::string_view key)
     return text ? std::optional<std::string>(*text) : std::nullopt;
 }
 
-std::vector<std::pair<std::string, std::string>> header_pairs(const Value& headers) {
+core::StringPairs header_pairs(const Value& headers) {
     const auto* object = headers.as_object();
     if (object == nullptr) {
         throw HostError::invalid("headers is an object");
     }
-    std::vector<std::pair<std::string, std::string>> pairs;
+    core::StringPairs pairs;
     for (const auto& [name, value] : *object) {
         const auto text = value.as_str();
         if (!text) {
@@ -158,7 +157,7 @@ HttpAsk http_ask(const Value& fields) {
 }
 
 /// Header names are lower case; a repeated one is joined with `, `.
-Value header_object(const std::vector<std::pair<std::string, std::string>>& headers) {
+Value header_object(const core::StringPairs& headers) {
     contract::ValueObject joined;
     for (const auto& [name, value] : headers) {
         const auto same =
@@ -286,7 +285,7 @@ struct WebSocketFlow {
 } // namespace
 
 std::unique_ptr<contract::Resource>
-IoHandlers::websocket(std::string url, std::vector<std::pair<std::string, std::string>> headers,
+IoHandlers::websocket(std::string url, core::StringPairs headers,
                       std::vector<std::string> protocols, std::uint32_t max_message_bytes,
                       std::string request_id, EventEmitter events) {
     auto flow = std::make_shared<WebSocketFlow>(
