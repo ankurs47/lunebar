@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <future>
+#include <memory>
 
 using namespace std::chrono_literals;
 using namespace lunebar;
@@ -28,10 +29,11 @@ std::string found_id(const std::vector<AppEntry>& entries, std::string_view app_
 
 struct Fixture {
     testing::FakeScheduler scheduler;
-    // Before the pool: a read still running on its worker uses the source until the pool joins.
-    testing::FakeAppSource source;
+    const std::shared_ptr<testing::FakeAppSource> shared_source =
+        std::make_shared<testing::FakeAppSource>();
+    testing::FakeAppSource& source = *shared_source;
     core::ThreadPool pool{1};
-    core::AppIndex index{source, pool, scheduler};
+    core::AppIndex index{shared_source, pool, scheduler};
     core::TaskScope scope;
 
     // Starts a lookup; the answer is in `answers` once the scheduler has run it.
@@ -168,6 +170,31 @@ TEST_CASE("a stale read that fails leaves the newer read's change note alone", "
     CHECK(f.index.lookup_now("code")->has_value());
     // A, B (thrown away for the change), and C.
     CHECK(f.source.reads() == 3);
+}
+
+TEST_CASE("the index can go while a worker is still reading the source", "[core][apps]") {
+    std::promise<void> started;
+    std::promise<void> release;
+    std::weak_ptr<testing::FakeAppSource> weak_source;
+    {
+        testing::FakeScheduler scheduler;
+        core::ThreadPool pool{1};
+        {
+            auto source = std::make_shared<testing::FakeAppSource>();
+            weak_source = source;
+            source->set({app("firefox")});
+            source->while_reading = [&] {
+                started.set_value();
+                release.get_future().wait();
+            };
+            core::AppIndex index{std::move(source), pool, scheduler};
+            CHECK_FALSE(index.lookup_now("firefox")); // the read is on the worker now
+            started.get_future().wait();
+        } // the index and the test's own share of the source are gone; the read has the last
+        CHECK_FALSE(weak_source.expired());
+        release.set_value();
+    } // the pool joins its worker: the read ends and frees the source with its last share
+    CHECK(weak_source.expired());
 }
 
 TEST_CASE("a lookup that is stopped does not stop the read", "[core][apps]") {

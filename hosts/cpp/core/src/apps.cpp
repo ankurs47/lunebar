@@ -94,7 +94,7 @@ Task<void> AppIndex::read() {
         std::vector<AppEntry> entries;
         try {
             entries = co_await pool_.run(scheduler_, scope_.stop_token(),
-                                         [this] { return source_.read(); });
+                                         [source = source_] { return source->read(); });
         } catch (const Error& error) {
             // Only the current read's state is touched: a read `fake` made stale may fail while a
             // newer one runs, and its change notes are that read's.
