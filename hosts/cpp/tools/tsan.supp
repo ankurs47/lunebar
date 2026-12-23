@@ -4,4 +4,5 @@
 # our own code does not have one. (Not `called_from_lib`: that also hides GLib's mutexes.)
 race:libglib-2.0.so.0
 race:libgio-2.0.so.0
-race:libgobject-2.0.so.0
+# Not libgobject: a frame there is on every ref, unref and signal, so it would hide our own code
+# touching a GObject from a pool thread. No report needs it.
