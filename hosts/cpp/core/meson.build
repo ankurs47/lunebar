@@ -7,6 +7,7 @@ core_sources = files(
     'src/log.cpp',
     'src/path.cpp',
     'src/primitives.cpp',
+    'src/secrets.cpp',
     'src/task.cpp',
     'src/text.cpp',
     'src/time.cpp',

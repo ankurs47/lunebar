@@ -4,8 +4,10 @@
 #include "lunebar/engine/quickjs_engine.hpp"
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_http_client.hpp"
+#include "lunebar/testing/fake_keyring.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
+#include "lunebar/testing/fake_secret_files.hpp"
 #include "lunebar/testing/fake_socket_connector.hpp"
 
 #include "../src/time_handlers.hpp"
@@ -92,6 +94,17 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "__host.http(ask({ pick: '.n' }), token, 2);\n"
      "__host.http(ask({ timeout: 0 }), token, 3);\n"
      "__host.http(ask({ headers: 5 }), token, 4);\n"},
+    {"t/secret.js", "__host.set_dispatch((id, kind, payload) => "
+                    "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+                    "const token = __host.token();\n"
+                    "__host.secret('gh_token', token, 1);\n"
+                    "__host.secret('nothing', token, 2);\n"
+                    "__host.secret('a/b', token, 3);\n"},
+    {"t/secret_files.js", "__host.set_dispatch((id, kind, payload) => "
+                          "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+                          "const token = __host.token();\n"
+                          "__host.secret('filed', token, 1);\n"
+                          "__host.secret('loose', token, 2);\n"},
     {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                          "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
     {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
@@ -217,6 +230,8 @@ struct Fixture {
     testing::FakeFileWatcher watcher;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
+    testing::FakeKeyring keyring;
+    testing::FakeSecretFiles secret_files;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -231,6 +246,8 @@ struct Fixture {
             .watcher = watcher,
             .sockets = sockets,
             .http = http,
+            .keyring = &keyring,
+            .secret_files = secret_files,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",
@@ -550,6 +567,33 @@ TEST_CASE("an http failure rejects the call", "[io]") {
     CHECK(std::ranges::count_if(f.records, [](const std::string& record) {
               return record.contains("connection refused");
           }) == 2);
+}
+
+TEST_CASE("secret answers from the keyring, null when unset, and refuses a bad name", "[io]") {
+    Fixture f;
+    f.keyring.set("gh_token", "s3cret");
+    f.import_ok("lunebar:/t/secret.js");
+    while (f.records.size() < 3) {
+        REQUIRE(f.scheduler.wait_and_drain(2s));
+    }
+    std::ranges::sort(f.records);
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring("secret: bad name"));
+    CHECK(f.records[1] == R"(ok:"s3cret")");
+    CHECK(f.records[2] == "ok:null");
+}
+
+TEST_CASE("secret falls back to a file without its last line break, and a refused file is an error",
+          "[io]") {
+    Fixture f;
+    f.secret_files.set("/cfg/secrets/filed", "from-file\r\n\n");
+    f.secret_files.refuse("/cfg/secrets/loose", "secret: /cfg/secrets/loose is readable by others");
+    f.import_ok("lunebar:/t/secret_files.js");
+    while (f.records.size() < 2) {
+        REQUIRE(f.scheduler.wait_and_drain(2s));
+    }
+    std::ranges::sort(f.records);
+    CHECK(f.records[0] == R"(1:ok:"from-file")");
+    CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("is readable by others"));
 }
 
 TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {

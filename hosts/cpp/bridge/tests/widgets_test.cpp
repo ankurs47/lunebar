@@ -5,6 +5,7 @@
 #include "lunebar/testing/fake_http_client.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
+#include "lunebar/testing/fake_secret_files.hpp"
 #include "lunebar/testing/fake_socket_connector.hpp"
 
 #include "widget_resource.hpp"
@@ -122,6 +123,7 @@ struct Fixture {
     testing::FakeProcessExecutor processes{scheduler};
     core::ThreadPool pool{1};
     testing::FakeFileWatcher watcher;
+    testing::FakeSecretFiles secret_files;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
     std::ostringstream out;
@@ -137,6 +139,8 @@ struct Fixture {
             .watcher = watcher,
             .sockets = sockets,
             .http = http,
+            .keyring = nullptr,
+            .secret_files = secret_files,
             .info = {},
             .files = kFiles,
             .make_engine =

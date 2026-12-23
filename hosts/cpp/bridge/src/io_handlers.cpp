@@ -100,8 +100,11 @@ core::Task<Value> IoHandlers::pick(std::string program, std::string json, std::s
     co_return Value::json(reduced_text(std::move(reduced)));
 }
 
-core::Task<Value> IoHandlers::secret(std::string, std::stop_token) {
-    not_built("secret");
+core::Task<Value> IoHandlers::secret(std::string name, std::stop_token stop) {
+    auto found = co_await core::lookup_secret(
+        bridge_.keyring(), bridge_.secret_files(), bridge_.pool(), bridge_.scheduler(),
+        bridge_.config_dir(), std::move(name), std::move(stop));
+    co_return found ? Value(std::move(*found)) : Value();
 }
 
 namespace {

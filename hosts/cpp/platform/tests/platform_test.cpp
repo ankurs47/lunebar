@@ -6,6 +6,7 @@
 #include "lunebar/platform/gio_socket_connector.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
+#include "lunebar/platform/posix_secret_files.hpp"
 #include "lunebar/platform/soup_http_client.hpp"
 
 #include <giomm/error.h>
@@ -14,6 +15,7 @@
 #include <glib.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
 #include <atomic>
@@ -27,6 +29,7 @@
 #include <stop_token>
 #include <string>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <thread>
 #include <unistd.h>
@@ -793,6 +796,82 @@ TEST_CASE("a socket sends what is written, in order, even before it is connected
     // The cancelled read finishes on the loop; stopping before that leaks it.
     connection.reset();
     loop.pump_for(50ms);
+}
+
+namespace {
+
+/// A directory of secret files, removed with it.
+struct SecretDir {
+    SecretDir() : dir(std::filesystem::temp_directory_path() / "lunebar-secret-files-test") {
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+    }
+    ~SecretDir() { std::filesystem::remove_all(dir); }
+    SecretDir(const SecretDir&) = delete;
+    SecretDir& operator=(const SecretDir&) = delete;
+
+    std::filesystem::path write(const std::string& name, const std::string& text,
+                                std::filesystem::perms mode) const {
+        const auto path = dir / name;
+        std::ofstream(path) << text;
+        std::filesystem::permissions(path, mode, std::filesystem::perm_options::replace);
+        return path;
+    }
+
+    std::filesystem::path dir;
+};
+
+constexpr auto kOwnerOnly =
+    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
+
+} // namespace
+
+TEST_CASE("secret files are read as they are when only their owner can read them",
+          "[platform][secrets]") {
+    const SecretDir dir;
+    platform::PosixSecretFiles files;
+    CHECK(files.read(dir.write("a", "hunter2\r\n", kOwnerOnly)) ==
+          std::optional<std::string>("hunter2\r\n"));
+    CHECK(files.read(dir.write("empty", "", kOwnerOnly)) == std::optional<std::string>(""));
+    CHECK_FALSE(files.read(dir.dir / "missing"));
+}
+
+TEST_CASE("a secret file others can read is refused without its value", "[platform][secrets]") {
+    const SecretDir dir;
+    platform::PosixSecretFiles files;
+    const auto path =
+        dir.write("loose", "hunter2", kOwnerOnly | std::filesystem::perms::group_read);
+    try {
+        (void)files.read(path);
+        FAIL("a group-readable file was read");
+    } catch (const Error& error) {
+        CHECK_THAT(error.what(),
+                   Catch::Matchers::ContainsSubstring("is readable by others (mode 640)"));
+        CHECK_THAT(error.what(), !Catch::Matchers::ContainsSubstring("hunter2"));
+    }
+}
+
+TEST_CASE("a secret file that is not UTF-8 is refused without its value", "[platform][secrets]") {
+    const SecretDir dir;
+    platform::PosixSecretFiles files;
+    const auto path = dir.write("latin1", "calf\xE9", kOwnerOnly);
+    try {
+        (void)files.read(path);
+        FAIL("a file that is not UTF-8 was read");
+    } catch (const Error& error) {
+        CHECK_THAT(error.what(), Catch::Matchers::ContainsSubstring("not valid UTF-8"));
+        CHECK_THAT(error.what(), !Catch::Matchers::ContainsSubstring("calf"));
+    }
+}
+
+TEST_CASE("a FIFO is refused at once, not waited for", "[platform][secrets]") {
+    const SecretDir dir;
+    platform::PosixSecretFiles files;
+    const auto path = dir.dir / "pipe";
+    REQUIRE(::mkfifo(path.c_str(), 0600) == 0);
+    const auto start = std::chrono::steady_clock::now();
+    CHECK_THROWS_AS(files.read(path), Error);
+    CHECK(std::chrono::steady_clock::now() - start < 2s);
 }
 
 TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform][socket]") {

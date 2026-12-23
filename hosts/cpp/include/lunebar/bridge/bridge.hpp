@@ -8,6 +8,7 @@
 #include "lunebar/core/http.hpp"
 #include "lunebar/core/process.hpp"
 #include "lunebar/core/scheduler.hpp"
+#include "lunebar/core/secrets.hpp"
 #include "lunebar/core/socket.hpp"
 #include "lunebar/core/task.hpp"
 #include "lunebar/core/thread_pool.hpp"
@@ -83,6 +84,10 @@ struct Options {
     core::FileWatcher& watcher;
     core::SocketConnector& sockets;
     core::HttpClient& http;
+    /// Where `secret` looks first; none in a test that has no keyring.
+    core::Keyring* keyring;
+    /// Where `secret` falls back to: files under the config directory's `secrets/`.
+    core::SecretFiles& secret_files;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -130,6 +135,11 @@ public:
     [[nodiscard]] core::ProcessExecutor& processes() noexcept { return options_.processes; }
     [[nodiscard]] core::SocketConnector& sockets() noexcept { return options_.sockets; }
     [[nodiscard]] core::HttpClient& http() noexcept { return options_.http; }
+    [[nodiscard]] core::Keyring* keyring() noexcept { return options_.keyring; }
+    [[nodiscard]] core::SecretFiles& secret_files() noexcept { return options_.secret_files; }
+    [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
+        return options_.info.config_dir;
+    }
     [[nodiscard]] core::ThreadPool& pool() noexcept { return options_.pool; }
     [[nodiscard]] core::FileWatcher& watcher() noexcept { return options_.watcher; }
     [[nodiscard]] const std::vector<std::string>& tracked_modules() const noexcept {
