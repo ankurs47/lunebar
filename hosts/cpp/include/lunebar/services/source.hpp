@@ -3,8 +3,11 @@
 #include "lunebar/contract/generated/service_tables.hpp"
 #include "lunebar/contract/value.hpp"
 #include "lunebar/core/scheduler.hpp"
+#include "lunebar/core/task.hpp"
 #include "lunebar/services/feeds.hpp"
+#include "lunebar/services/options.hpp"
 #include "lunebar/services/published.hpp"
+#include "lunebar/services/setter.hpp"
 
 #include <functional>
 #include <memory>
@@ -132,6 +135,20 @@ public:
         return published_;
     }
     [[nodiscard]] const std::shared_ptr<Feeds>& feeds() const noexcept { return feeds_; }
+
+    /// An async method's result: `outcome` once it is done, as the service's `action` failing or
+    /// null. The feed is held for the call's whole life (a pairing or join waits up to a minute),
+    /// then lingers as after any reader; a cancelled call drops the lease with the coroutine.
+    [[nodiscard]] core::Task<contract::Value> run_async(std::string action, std::string feed,
+                                                        Write outcome) {
+        const auto lease = feeds_->acquire(feed);
+        try {
+            co_await std::move(outcome);
+        } catch (const core::Error& error) {
+            throw action_failed(published_->table().name, action, error.what());
+        }
+        co_return contract::Value();
+    }
 
     void republish() { published_->publish(values_(backend_->snapshot())); }
     /// As `republish`, but the fields stay pending until the backend's first snapshot: for an
