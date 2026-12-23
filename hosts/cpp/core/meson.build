@@ -5,6 +5,7 @@ core_sources = files(
     'src/files.cpp',
     'src/frame_id.cpp',
     'src/http.cpp',
+    'src/icons.cpp',
     'src/lines.cpp',
     'src/log.cpp',
     'src/path.cpp',
