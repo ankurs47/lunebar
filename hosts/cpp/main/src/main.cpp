@@ -2,6 +2,7 @@
 // command: the bar, `msg`, `check`, `secret` and `--test` (`docs/design/architecture.md`, "Tests
 // per layer").
 #include "lunebar/core/environment.hpp"
+#include "lunebar/core/log_filter.hpp"
 #include "lunebar/platform/log_sink.hpp"
 
 #include "bar.hpp"
@@ -54,8 +55,14 @@ std::filesystem::path resolved_dir(const std::filesystem::path& dir) {
 
 // Runs the bar: its socket is told to the processes it starts, so `lunebar msg` among them
 // reaches it.
-int start_bar(const std::filesystem::path& config_dir, bool replace,
+int start_bar(const std::filesystem::path& config_dir, bool replace, const std::string& log_level,
               const std::optional<std::string>& user_gtk_theme) {
+    auto filter = core::LogFilter::parse(log_level);
+    if (!filter) {
+        std::cerr << "lunebar: --log-level: " << filter.error() << '\n';
+        return kUsageStatus;
+    }
+    core::set_log_filter(std::move(*filter));
     auto paths = ipc::Paths::resolve(core::process_environment());
     if (!paths) {
         std::cerr << "lunebar: " << paths.error() << '\n';
@@ -66,7 +73,7 @@ int start_bar(const std::filesystem::path& config_dir, bool replace,
         {.config_dir = resolved_dir(config_dir.empty() ? default_config_dir() : config_dir),
          .paths = std::move(*paths),
          .replace = replace,
-         .log_level = "info",
+         .log_level = log_level,
          .user_gtk_theme = user_gtk_theme});
 }
 
@@ -76,6 +83,7 @@ struct CommandLine {
     std::filesystem::path test_file;
     std::filesystem::path config_dir;
     bool replace = false;
+    std::string log_level = "info";
     std::filesystem::path check_dir;
     std::filesystem::path init_dir;
     bool init_types_only = false;
@@ -92,6 +100,10 @@ struct CommandLine {
             ->group("");
         cli.add_option("--config", config_dir, "The config folder (default: ~/.config/lunebar)")
             ->option_text("DIR");
+        cli.add_option("--log-level", log_level,
+                       "debug, info, warn or error, and SOURCE=LEVEL for one source: "
+                       "info,network=debug")
+            ->option_text("SPEC");
         cli.add_flag("--replace", replace,
                      "Quit the bar already running on this display, and start");
         cli.set_version_flag("--version", LUNEBAR_VERSION);
@@ -153,7 +165,7 @@ int run_command(const CommandLine& line, const std::optional<std::string>& user_
     if (!line.test_file.empty()) {
         return run_test(line.test_file, user_gtk_theme);
     }
-    return start_bar(line.config_dir, line.replace, user_gtk_theme);
+    return start_bar(line.config_dir, line.replace, line.log_level, user_gtk_theme);
 }
 
 int run(int argc, char** argv) {

@@ -14,8 +14,9 @@ namespace {
 
 GLogLevelFlags glib_level(core::LogLevel level) noexcept {
     switch (level) {
+    // Never G_LOG_LEVEL_DEBUG: GLib hides it without `G_MESSAGES_DEBUG`, and `--log-level` has
+    // already chosen what is shown.
     case core::LogLevel::Debug:
-        return G_LOG_LEVEL_DEBUG;
     case core::LogLevel::Info:
         return G_LOG_LEVEL_MESSAGE;
     case core::LogLevel::Warn:

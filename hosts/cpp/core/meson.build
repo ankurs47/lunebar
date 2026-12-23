@@ -12,6 +12,7 @@ core_sources = files(
     'src/icons.cpp',
     'src/lines.cpp',
     'src/log.cpp',
+    'src/log_filter.cpp',
     'src/path.cpp',
     'src/plot.cpp',
     'src/primitives.cpp',

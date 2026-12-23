@@ -1,8 +1,11 @@
 #include "lunebar/core/log.hpp"
 
+#include "lunebar/core/log_filter.hpp"
+
 #include <atomic>
 #include <cstdio>
 #include <format>
+#include <memory>
 #include <utility>
 
 namespace lunebar::core {
@@ -23,11 +26,20 @@ void default_stderr_sink(LogLevel level, std::string_view target,
 
 std::atomic<LogLevel> g_min_level{LogLevel::Info};
 std::atomic<LogSink> g_sink{&default_stderr_sink};
+// What `--log-level` asked for, none until then: `g_min_level` alone decides.
+std::atomic<std::shared_ptr<const LogFilter>> g_filter;
 
 } // namespace
 
 LogLevel set_log_level(LogLevel level) noexcept {
+    g_filter.store(nullptr);
     return g_min_level.exchange(level, std::memory_order_acq_rel);
+}
+
+void set_log_filter(LogFilter filter) {
+    const auto lowest = filter.lowest();
+    g_filter.store(std::make_shared<const LogFilter>(std::move(filter)));
+    g_min_level.store(lowest, std::memory_order_release);
 }
 
 LogLevel log_level() noexcept {
@@ -46,6 +58,9 @@ LogSink set_log_sink(LogSink sink) noexcept {
 
 void log_message(LogLevel level, std::string_view target, std::string_view message) noexcept {
     if (!log_enabled(level)) {
+        return;
+    }
+    if (const auto filter = g_filter.load(); filter && !filter->shows(level, target)) {
         return;
     }
     g_sink.load(std::memory_order_acquire)(level, target, message);
