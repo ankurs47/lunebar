@@ -56,7 +56,7 @@ TEST_CASE("a placement on an output that is gone opens nothing", "[ui][bar_windo
     CHECK(windows.empty());
 }
 
-TEST_CASE("a window wants content until it has some, and its removal says it had",
+TEST_CASE("a window wants content until it has some, and reports having it before it goes",
           "[ui][bar_windows]") {
     ui::BarWindows windows(nullptr, [](const std::string&) {});
     const auto output = some_output();
