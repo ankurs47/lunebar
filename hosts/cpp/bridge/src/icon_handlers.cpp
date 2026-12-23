@@ -100,7 +100,18 @@ void IconHandlers::show_app(std::uint32_t id, GtkImage* target, std::string app_
 
 core::Task<void> IconHandlers::show_app_when_read(std::uint32_t id, std::string app_id,
                                                   std::stop_token stop) {
-    const auto entry = co_await bridge_.apps().lookup(app_id, stop);
+    std::optional<core::AppEntry> entry;
+    try {
+        entry = co_await bridge_.apps().lookup(app_id, stop);
+    } catch (const core::Error&) {
+        // A failed read ends the wait: nothing will fill this image, and a stale entry would
+        // outlive the widget.
+        if (const auto stale = waiting_.find(id);
+            stale != waiting_.end() && stale->second == app_id) {
+            waiting_.erase(stale);
+        }
+        throw;
+    }
     const auto waiting = waiting_.find(id);
     if (waiting == waiting_.end() || waiting->second != app_id) {
         co_return;
