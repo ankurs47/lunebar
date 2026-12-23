@@ -53,6 +53,11 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "try { __host.spawn_detached([]); } catch (e) { __host.record(e.name); }\n"},
     {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                          "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
+    {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
+                                     "__host.set_dispatch((id, kind) => {\n"
+                                     "  __host.record(kind);\n"
+                                     "  if (kind === 'lines') __host.free(child);\n"
+                                     "});\n"},
     {"t/idle.js",
      "__host.set_dispatch((id, kind, payload) => __host.record(`${id}:${kind}`));\n"
      "__host.idle('low', 1);\n__host.idle('before_draw', 2);\n"
@@ -106,7 +111,8 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "__host.quit();\n"
      "try { __host.token(); } catch (e) { __host.record(e.name); }\n"
      "try { __host.timeout(1, false, 3); } catch (e) { __host.record(e.name); }\n"
-     "try { __host.slow(1, 0, 3); } catch (e) { __host.record(e.name); }\n"},
+     "try { __host.slow(1, 0, 3); } catch (e) { __host.record(e.name); }\n"
+     "try { __host.spawn_detached(['sleep', '1']); } catch (e) { __host.record(e.name); }\n"},
     {"t/sync_ended.js", "__host.set_dispatch((id, kind) => __host.record(`${id}:${kind}`));\n"
                         "__host.record(String(__host.instant(4)));\n"
                         "__host.record(JSON.stringify(__host.handle_counts()));\n"},
@@ -346,6 +352,55 @@ TEST_CASE("a child's stderr tail keeps whole lines from its last 4 KiB") {
     CHECK(f.records[0].size() > 4400);
 }
 
+TEST_CASE("a stderr tail does not depend on where GIO split its reads") {
+    for (const bool together : {true, false}) {
+        ChildPlan child;
+        Fixture f;
+        child.install(f);
+        f.import_ok("lunebar:/t/spawn.js");
+        f.records.clear();
+        if (together) {
+            child.callbacks.on_stderr("\noops\n");
+        } else {
+            child.callbacks.on_stderr("\n");
+            child.callbacks.on_stderr("oops\n");
+        }
+        child.callbacks.on_exit(1, std::nullopt);
+        CHECK(f.records ==
+              std::vector<std::string>{R"(ended:{"error":null,"status":1,"stderr":"\noops"})"});
+    }
+}
+
+TEST_CASE("a cut at the start of a line keeps that line") {
+    ChildPlan child;
+    Fixture f;
+    child.install(f);
+    f.import_ok("lunebar:/t/spawn.js");
+    f.records.clear();
+    constexpr std::size_t cap = 4096; // ProcessStream::kStderrKept
+    // The kept 4096 bytes start exactly at the second long line: "old\n" goes, both others stay.
+    const std::string first(cap / 2 - 1, 'a');  // plus the newline: cap / 2
+    const std::string second(cap / 2 - 1, 'b'); // plus the newline: cap / 2
+    child.callbacks.on_stderr("old\n" + first + "\n" + second + "\n");
+    child.callbacks.on_exit(0, std::nullopt);
+    REQUIRE(f.records.size() == 1);
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring(first));
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring(second));
+    CHECK_FALSE(f.records[0].contains("old"));
+}
+
+TEST_CASE("freeing a stream from its last line stops the report") {
+    ChildPlan child;
+    Fixture f;
+    child.install(f);
+    f.import_ok("lunebar:/t/spawn_free_on_last_line.js");
+    child.callbacks.on_stdout("tail");
+    child.callbacks.on_exit(0, std::nullopt);
+    CHECK(f.records == std::vector<std::string>{"lines"});
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().empty());
+}
+
 TEST_CASE("freeing a stream stops the child and it reports nothing") {
     ChildPlan child;
     Fixture f;
@@ -493,7 +548,8 @@ TEST_CASE("timer delays are limited to what a timer keeps and round up when coar
 TEST_CASE("shutdown from JS defers the engine and refuses what JS opens after it") {
     Fixture f;
     f.import_ok("lunebar:/t/quit_early.js");
-    CHECK(f.records == std::vector<std::string>{"Error", "Error", "Error"});
+    CHECK(f.records == std::vector<std::string>{"Error", "Error", "Error", "Error"});
+    CHECK(f.processes.detached().empty());
     CHECK(f.bridge->is_shut_down());
     f.bridge->shutdown();
     f.scheduler.run_until_idle();

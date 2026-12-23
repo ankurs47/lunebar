@@ -20,6 +20,10 @@ struct Flow {
     core::LineSplitter out;
     core::LineSplitter err;
     std::string stderr_kept;
+    /// Whether `stderr_kept` holds a line: it can be empty and still hold a blank one.
+    bool has_stderr_line = false;
+    /// Set by the resource when JS frees it, possibly from inside an event this emits.
+    std::shared_ptr<bool> freed = std::make_shared<bool>(false);
 
     void on_stdout(std::string_view chunk) {
         if (auto lines = out.push(chunk)) {
@@ -42,10 +46,11 @@ struct Flow {
                            std::string_view(batch).substr(start, end - start));
             start = end + 1;
         }
-        if (!stderr_kept.empty()) {
+        if (has_stderr_line) {
             stderr_kept.push_back('\n');
         }
         stderr_kept += batch;
+        has_stderr_line = true;
         trim_stderr();
     }
 
@@ -59,14 +64,21 @@ struct Flow {
                (static_cast<unsigned char>(stderr_kept[cut]) & 0xC0U) == 0x80U) {
             ++cut;
         }
-        const auto newline = stderr_kept.find('\n', cut);
-        stderr_kept.erase(0, newline == std::string::npos ? cut : newline + 1);
+        // A cut that lands at the start of a line keeps that line whole.
+        if (cut > 0 && stderr_kept[cut - 1] != '\n') {
+            const auto newline = stderr_kept.find('\n', cut);
+            cut = newline == std::string::npos ? cut : newline + 1;
+        }
+        stderr_kept.erase(0, cut);
     }
 
-    // Every line arrives before the end.
+    // Every line arrives before the end, unless JS frees the stream while it reads one.
     void on_exit(int status, std::optional<std::string> error) {
         if (auto last = out.finish()) {
             events.emit("lines", Value(std::move(*last)));
+        }
+        if (*freed) {
+            return;
         }
         if (auto last = err.finish()) {
             keep_stderr(*last);
@@ -96,7 +108,11 @@ ProcessStream::start(core::ProcessExecutor& executor, std::vector<std::string> a
                    [flow](int status, std::optional<std::string> error) {
                        flow->on_exit(status, std::move(error));
                    }});
-    return std::unique_ptr<ProcessStream>(new ProcessStream(std::move(process)));
+    return std::unique_ptr<ProcessStream>(new ProcessStream(std::move(process), flow->freed));
+}
+
+ProcessStream::~ProcessStream() {
+    *freed_ = true;
 }
 
 } // namespace lunebar::bridge

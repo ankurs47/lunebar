@@ -27,6 +27,7 @@ Value IoHandlers::token() {
 }
 
 Value IoHandlers::spawn_detached(std::vector<std::string> argv) {
+    bridge_.require_running("spawn_detached");
     if (argv.empty()) {
         throw HostError::invalid("an empty command");
     }

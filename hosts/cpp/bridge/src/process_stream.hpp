@@ -22,6 +22,8 @@ public:
           std::vector<std::pair<std::string, std::string>> env, bool input,
           contract::bindings::EventEmitter events);
 
+    ~ProcessStream() override;
+
     [[nodiscard]] std::string_view kind() const noexcept override { return "streams"; }
 
     /// Queues `text` for the child's stdin.
@@ -31,10 +33,13 @@ public:
     static constexpr std::size_t kStderrKept = 4096;
 
 private:
-    explicit ProcessStream(std::unique_ptr<core::ProcessStream> process) noexcept
-        : process_(std::move(process)) {}
+    ProcessStream(std::unique_ptr<core::ProcessStream> process,
+                  std::shared_ptr<bool> freed) noexcept
+        : process_(std::move(process)), freed_(std::move(freed)) {}
 
     std::unique_ptr<core::ProcessStream> process_;
+    /// Shared with the output's flow, which stops reporting once this is set.
+    std::shared_ptr<bool> freed_;
 };
 
 } // namespace lunebar::bridge
