@@ -103,17 +103,17 @@ TEST_CASE("an async method holds its feed and fails as the service's action",
     std::optional<contract::HostError> failure;
     bool done = false;
     scope.spawn(
-        [](std::shared_ptr<Backed<battery::Snapshot, bool>> backed,
-           std::optional<contract::HostError>& failure, bool& done) -> core::Task<void> {
+        [](std::shared_ptr<Backed<battery::Snapshot, bool>> service,
+           std::optional<contract::HostError>& thrown, bool& finished) -> core::Task<void> {
             try {
-                (void)co_await backed->run_async("join", "battery", []() -> Write {
+                (void)co_await service->run_async("join", "battery", []() -> Write {
                     throw core::Error::failed("no secrets");
                     co_return;
                 }());
             } catch (const contract::HostError& error) {
-                failure = error;
+                thrown = error;
             }
-            done = true;
+            finished = true;
         },
         backed, failure, done);
     s.scheduler.run_until_idle();
