@@ -18,7 +18,7 @@ std::string text(const Value& value, std::string_view key) {
 Reading reading_of(const Value& value) {
     const auto name = value.get("kind").as_str();
     const auto* const kind =
-        std::ranges::find_if(kKinds, [&](Kind kind) { return name == name_of(kind); });
+        std::ranges::find_if(kKinds, [&](Kind each) { return name == name_of(each); });
     return {.id = text(value, "id"),
             .chip = text(value, "chip"),
             .label = text(value, "label"),
