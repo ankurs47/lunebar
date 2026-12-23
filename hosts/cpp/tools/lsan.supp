@@ -1,0 +1,4 @@
+# GIO's async init of a GDBusProxy leaves 8 bytes (the GAsyncInitable's init state) that nothing
+# frees when the proxy is made for a name with no owner, whatever the caller drops: the proxy
+# itself is released (a leak of ours would show the proxy's own allocations too).
+leak:Gio::DBus::Proxy::Proxy

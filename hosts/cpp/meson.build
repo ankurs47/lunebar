@@ -239,7 +239,10 @@ if get_option('tests')
     test(
         'platform_tests',
         platform_test_exe,
-        env: {'TSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/tsan.supp'},
+        env: {
+            'TSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/tsan.supp',
+            'LSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/lsan.supp',
+        },
     )
 
     python3 = find_program('python3')
