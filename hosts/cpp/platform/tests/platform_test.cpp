@@ -993,9 +993,9 @@ private:
             }),
             nullptr);
         g_signal_connect(
-            connection, "closed", G_CALLBACK(+[](SoupWebsocketConnection* peer, gpointer self) {
+            connection, "closed", G_CALLBACK(+[](SoupWebsocketConnection* peer, gpointer server) {
                 // Releases the reference taken above, once.
-                auto& peers = static_cast<LocalServer*>(self)->peers_;
+                auto& peers = static_cast<LocalServer*>(server)->peers_;
                 if (const auto found = std::ranges::find(peers, peer); found != peers.end()) {
                     peers.erase(found);
                     g_object_unref(peer);
