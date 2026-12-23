@@ -190,15 +190,17 @@ int main(int argc, char** argv) {
         std::vector<Input> inputs;
         collect(js_dir, "", {"js", "mjs"}, inputs);
         collect(data_dir, "data/", {"css"}, inputs);
-        // What `lunebar init` writes: kept as text, the starter's init.js is not a built-in.
-        collect(data_dir / "init", "data/init/", {"js", "json"}, inputs);
-        collect(types_dir, "types/", {"ts"}, inputs);
         std::ranges::sort(inputs, {}, &Input::name);
         std::vector<contract::EmbeddedFile> files;
         for (const auto& input : inputs) {
             files.push_back({input.name, input.source});
         }
         const auto compiled = engine::compile_builtins(contract::ModuleLoader(files));
+        // What `lunebar init` writes is kept as text and compiled by nothing: the starter's
+        // init.js is the user's.
+        collect(data_dir / "init", "data/init/", {"js", "json"}, inputs);
+        collect(types_dir, "types/", {"ts"}, inputs);
+        std::ranges::sort(inputs, {}, &Input::name);
         write_file(out_file, table_source(inputs, compiled));
         write_file(depfile, depfile_text(out_file, inputs, {js_dir, data_dir, types_dir}));
     } catch (const std::exception& error) {
