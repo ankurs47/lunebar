@@ -43,14 +43,24 @@ void reject_nul(std::string_view text, std::string_view what) {
     }
 }
 
+// A GValue of `type`, unset on every way out, a throw included.
+class ScopedValue {
+public:
+    explicit ScopedValue(GType type) { g_value_init(&value_, type); }
+    ScopedValue(const ScopedValue&) = delete;
+    ScopedValue& operator=(const ScopedValue&) = delete;
+    ~ScopedValue() { g_value_unset(&value_); }
+    GValue* get() { return &value_; }
+
+private:
+    GValue value_ = G_VALUE_INIT;
+};
+
 Owned<GObject> property_object(GObject* owner, GParamSpec* spec) {
-    GValue held = G_VALUE_INIT;
-    g_value_init(&held, G_PARAM_SPEC_VALUE_TYPE(spec));
-    g_object_get_property(owner, spec->name, &held);
+    ScopedValue held(G_PARAM_SPEC_VALUE_TYPE(spec));
+    g_object_get_property(owner, spec->name, held.get());
     // A reference of our own: the getter may hand out an object nothing else holds.
-    Owned<GObject> inner(G_OBJECT(g_value_dup_object(&held)));
-    g_value_unset(&held);
-    return inner;
+    return Owned<GObject>(G_OBJECT(g_value_dup_object(held.get())));
 }
 
 Located locate(GObject* object, std::string_view name) {
@@ -221,16 +231,15 @@ void PropertyBinder::set(GObject* object, std::string_view name, const Value& va
     if (beyond_float_range(spec, value)) {
         throw HostError::invalid(std::format("{}.{}: out of range", type_name, name));
     }
-    GValue converted = G_VALUE_INIT;
-    g_value_init(&converted, G_PARAM_SPEC_VALUE_TYPE(spec));
-    const auto expected = fill(&converted, G_PARAM_SPEC_VALUE_TYPE(spec), value, lookup_);
+    ScopedValue converted(G_PARAM_SPEC_VALUE_TYPE(spec));
+    const auto expected = fill(converted.get(), G_PARAM_SPEC_VALUE_TYPE(spec), value, lookup_);
     // GLib calls a null object "invalid", so only the numbers and enums are range-checked.
     const auto checked = !g_type_is_a(G_PARAM_SPEC_VALUE_TYPE(spec), G_TYPE_OBJECT);
-    const auto valid = expected.empty() && (!checked || g_param_value_is_valid(spec, &converted));
+    const auto valid =
+        expected.empty() && (!checked || g_param_value_is_valid(spec, converted.get()));
     if (valid) {
-        g_object_set_property(holder, spec->name, &converted);
+        g_object_set_property(holder, spec->name, converted.get());
     }
-    g_value_unset(&converted);
     if (!expected.empty()) {
         throw HostError::invalid(
             std::format("{}.{}: expected {}, got {}", type_name, name, expected, value.kind()));
@@ -240,6 +249,66 @@ void PropertyBinder::set(GObject* object, std::string_view name, const Value& va
     }
 }
 
+namespace {
+
+Value read_enum(GType type, const GValue* held) {
+    const std::unique_ptr<GEnumClass, decltype(&g_type_class_unref)> klass(
+        static_cast<GEnumClass*>(g_type_class_ref(type)), g_type_class_unref);
+    const auto entry = g_enum_get_value(klass.get(), g_value_get_enum(held));
+    if (entry == nullptr) {
+        return {};
+    }
+    std::string nick = entry->value_nick;
+    std::ranges::replace(nick, '-', '_');
+    return Value(std::move(nick));
+}
+
+Value read_file(const GValue* held) {
+    const auto file = G_FILE(g_value_get_object(held));
+    if (file == nullptr) {
+        return {};
+    }
+    const std::unique_ptr<char, decltype(&g_free)> uri(g_file_get_uri(file), g_free);
+    return Value(std::string(uri.get()));
+}
+
+Value read_scalar(GType type, const GValue* held) {
+    if (type == G_TYPE_BOOLEAN) {
+        return Value(static_cast<bool>(g_value_get_boolean(held)));
+    }
+    if (type == G_TYPE_INT) {
+        return Value(static_cast<std::int64_t>(g_value_get_int(held)));
+    }
+    if (type == G_TYPE_UINT) {
+        return Value(static_cast<std::int64_t>(g_value_get_uint(held)));
+    }
+    if (type == G_TYPE_FLOAT) {
+        return Value(static_cast<double>(g_value_get_float(held)));
+    }
+    return Value(g_value_get_double(held));
+}
+
+Value read_value(GType type, const GValue* held, std::string_view name) {
+    if (type == G_TYPE_STRING) {
+        const auto text = g_value_get_string(held);
+        return text == nullptr ? Value() : Value(std::string(text));
+    }
+    if (g_type_is_a(type, G_TYPE_ENUM)) {
+        return read_enum(type, held);
+    }
+    if (g_type_is_a(type, G_TYPE_FILE)) {
+        return read_file(held);
+    }
+    const bool scalar = type == G_TYPE_BOOLEAN || type == G_TYPE_INT || type == G_TYPE_UINT ||
+                        type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE;
+    if (!scalar) {
+        throw HostError::invalid(std::format("can't read {} ({})", name, g_type_name(type)));
+    }
+    return read_scalar(type, held);
+}
+
+} // namespace
+
 Value PropertyBinder::get(GObject* object, std::string_view name) const {
     const auto [holder, spec, keep] = locate(object, name);
     if ((spec->flags & G_PARAM_READABLE) == 0) {
@@ -247,43 +316,9 @@ Value PropertyBinder::get(GObject* object, std::string_view name) const {
             std::format("{}.{} can't be read", G_OBJECT_TYPE_NAME(holder), name));
     }
     const auto type = G_PARAM_SPEC_VALUE_TYPE(spec);
-    GValue held = G_VALUE_INIT;
-    g_value_init(&held, type);
-    g_object_get_property(holder, spec->name, &held);
-    Value result;
-    if (type == G_TYPE_BOOLEAN) {
-        result = Value(static_cast<bool>(g_value_get_boolean(&held)));
-    } else if (type == G_TYPE_INT) {
-        result = Value(static_cast<std::int64_t>(g_value_get_int(&held)));
-    } else if (type == G_TYPE_UINT) {
-        result = Value(static_cast<std::int64_t>(g_value_get_uint(&held)));
-    } else if (type == G_TYPE_FLOAT) {
-        result = Value(static_cast<double>(g_value_get_float(&held)));
-    } else if (type == G_TYPE_DOUBLE) {
-        result = Value(g_value_get_double(&held));
-    } else if (type == G_TYPE_STRING) {
-        if (const auto text = g_value_get_string(&held)) {
-            result = Value(std::string(text));
-        }
-    } else if (g_type_is_a(type, G_TYPE_ENUM)) {
-        const std::unique_ptr<GEnumClass, decltype(&g_type_class_unref)> klass(
-            static_cast<GEnumClass*>(g_type_class_ref(type)), g_type_class_unref);
-        if (const auto entry = g_enum_get_value(klass.get(), g_value_get_enum(&held))) {
-            std::string nick = entry->value_nick;
-            std::ranges::replace(nick, '-', '_');
-            result = Value(std::move(nick));
-        }
-    } else if (g_type_is_a(type, G_TYPE_FILE)) {
-        if (const auto file = G_FILE(g_value_get_object(&held))) {
-            const std::unique_ptr<char, decltype(&g_free)> uri(g_file_get_uri(file), g_free);
-            result = Value(std::string(uri.get()));
-        }
-    } else {
-        g_value_unset(&held);
-        throw HostError::invalid(std::format("can't read {} ({})", name, g_type_name(type)));
-    }
-    g_value_unset(&held);
-    return result;
+    ScopedValue held(type);
+    g_object_get_property(holder, spec->name, held.get());
+    return read_value(type, held.get(), name);
 }
 
 } // namespace lunebar::ui
