@@ -1,10 +1,10 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/bars.hpp"
+#include "lunebar/ui/widgets.hpp"
 
 #include "weak_ref.hpp"
 
 #include <gtk4-layer-shell.h>
-#include <gtkmm/label.h>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -45,11 +45,9 @@ core::Placement placement_on(const std::string& output) {
     return placement;
 }
 
-// A label with one reference, the caller's, on a wrapper that goes with the widget (as `Glib::wrap`
-// makes one for a widget JS built).
+// A label as JS builds one, with the one reference the caller owns.
 GtkWidget* owned_label() {
-    auto* const label = Gtk::make_managed<Gtk::Label>("x");
-    return GTK_WIDGET(g_object_ref_sink(label->gobj()));
+    return ui::make_widget("label");
 }
 
 // The first output there is: the headless compositor has one.

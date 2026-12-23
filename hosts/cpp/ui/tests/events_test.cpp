@@ -4,7 +4,6 @@
 
 #include "weak_ref.hpp"
 
-#include <gtkmm/button.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/eventcontrollermotion.h>
 
@@ -21,7 +20,7 @@ namespace {
 
 using Owned = Glib::RefPtr<Gtk::Widget>;
 
-// A widget as JS gets one: made by `make_widget` (or a C constructor), the one reference on the
+// A widget as JS gets one: made by `make_widget`, whose one reference is already sunk, held on the
 // wrapper `Glib::wrap` makes, which goes with the object.
 Owned adopt(GtkWidget* made) {
     return Glib::make_refptr_for_instance(&ui::wrapped(made));
@@ -112,7 +111,8 @@ TEST_CASE("a controller that outlives its connection has no handler left", "[ui]
 
 TEST_CASE("text and names with a NUL are refused before GTK reads them to the NUL",
           "[ui][events]") {
-    const auto entry = adopt(gtk_entry_new());
+    // Not a primitive of `make_widget`, so a C constructor, sunk as `make_widget` does.
+    const auto entry = adopt(GTK_WIDGET(g_object_ref_sink(gtk_entry_new())));
     const std::string with_nul("a\0b", 3);
     CHECK_THROWS_AS(ui::emit_event(entry->gobj(), "input", Value(with_nul)), contract::HostError);
     CHECK(dynamic_cast<Gtk::Entry&>(*entry).get_text().empty());
