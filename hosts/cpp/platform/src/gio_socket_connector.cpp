@@ -84,6 +84,8 @@ struct Session : std::enable_shared_from_this<Session> {
         } catch (const Glib::Error& error) {
             const std::string why = timed_out ? "connecting timed out" : error.what();
             writes.clear();
+            // Over: a later `write` must not queue what nothing will ever send.
+            closed = true;
             callbacks.on_ready(why);
             return;
         }
