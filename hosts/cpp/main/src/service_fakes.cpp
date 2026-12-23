@@ -9,8 +9,8 @@ namespace lunebar::app {
 using contract::HostError;
 using contract::Value;
 
-void ServiceFake::set_on_follow(const Value& /*snapshot*/) {
-    throw HostError::invalid("it has no on_follow option");
+bool ServiceFake::set_on_follow(const Value& /*snapshot*/) {
+    return false;
 }
 
 void ServiceFakes::add(std::string name, std::unique_ptr<ServiceFake> fake) {
@@ -32,9 +32,7 @@ Value ServiceFakes::fake_service(std::string_view name, const Value& snapshot,
         fake->set(snapshot);
         return {};
     }
-    try {
-        fake->set_on_follow(snapshot);
-    } catch (const HostError&) {
+    if (!fake->set_on_follow(snapshot)) {
         throw HostError::invalid(std::format("'{}' has no on_follow option", name));
     }
     return {};

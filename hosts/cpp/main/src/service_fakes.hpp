@@ -19,9 +19,9 @@ public:
     /// Takes `snapshot` as what the backend reports; the first call puts the fake in place of the
     /// service's real backend.
     virtual void set(const contract::Value& snapshot) = 0;
-    /// As `set`, for the snapshot a backend answers while it is followed (`{ on_follow: true }`);
-    /// a service whose backend is not followed has none.
-    virtual void set_on_follow(const contract::Value& snapshot);
+    /// As `set`, for the snapshot a backend answers while it is followed (`{ on_follow: true }`).
+    /// Returns false, and does nothing, for a service whose backend is not followed.
+    virtual bool set_on_follow(const contract::Value& snapshot);
     /// What the service asked of the backend since the last call, as text or values.
     virtual contract::Value take_requests() = 0;
     /// What the backend is being followed for.

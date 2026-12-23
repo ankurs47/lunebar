@@ -48,3 +48,29 @@ TEST_CASE("a fake without an on_follow option says so", "[main][fakes]") {
         fakes.fake_service("gadget", Value(), Value::object({{"on_follow", Value(true)}})),
         "'gadget' has no on_follow option");
 }
+
+namespace {
+
+class Followed final : public app::ServiceFake {
+public:
+    void set(const Value&) override {}
+    bool set_on_follow(const Value& snapshot) override {
+        if (!snapshot.is_null()) {
+            throw contract::HostError::invalid("snapshot: expected null");
+        }
+        return true;
+    }
+    Value take_requests() override { return {}; }
+    Value following() override { return {}; }
+};
+
+} // namespace
+
+TEST_CASE("a fake's own complaint about its snapshot is not taken for a missing option",
+          "[main][fakes]") {
+    app::ServiceFakes fakes;
+    fakes.add("gadget", std::make_unique<Followed>());
+    const auto on_follow = Value::object({{"on_follow", Value(true)}});
+    CHECK(fakes.fake_service("gadget", Value(), on_follow).is_null());
+    CHECK_THROWS_WITH(fakes.fake_service("gadget", Value(1), on_follow), "snapshot: expected null");
+}
