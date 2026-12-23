@@ -1,5 +1,6 @@
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/task.hpp"
+#include "lunebar/platform/gio_apps.hpp"
 #include "lunebar/platform/gio_call.hpp"
 #include "lunebar/platform/gio_file_watcher.hpp"
 #include "lunebar/platform/gio_process_executor.hpp"
@@ -874,6 +875,33 @@ TEST_CASE("a FIFO is refused at once, not waited for", "[platform][secrets]") {
     const auto start = std::chrono::steady_clock::now();
     CHECK_THROWS_AS(files.read(path), Error);
     CHECK(std::chrono::steady_clock::now() - start < 2s);
+}
+
+TEST_CASE("the installed apps are read as plain entries", "[platform][apps]") {
+    TestContext loop;
+    platform::GioAppSource source;
+    for (const auto& entry : source.read()) {
+        CHECK_FALSE(entry.id.empty());
+        CHECK_FALSE(entry.id.ends_with(".desktop"));
+        CHECK_FALSE(entry.icon.value_or("x").empty());
+    }
+}
+
+TEST_CASE("an app that is not installed is an error to start", "[platform][apps]") {
+    TestContext loop;
+    platform::GioAppLauncher launcher;
+    CHECK_THROWS_AS(launcher.launch("lunebar-test-no-such-app", std::nullopt), Error);
+    CHECK_THROWS_AS(launcher.launch("lunebar-test-no-such-app", "new-window"), Error);
+}
+
+TEST_CASE("an app change watcher stops reporting once it is destroyed", "[platform][apps]") {
+    TestContext loop;
+    int changes = 0;
+    {
+        const platform::AppChangeWatcher watcher([&changes] { ++changes; });
+    }
+    loop.pump_for(20ms);
+    CHECK(changes == 0);
 }
 
 TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform][socket]") {

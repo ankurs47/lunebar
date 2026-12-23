@@ -1,0 +1,135 @@
+#include "lunebar/core/apps.hpp"
+#include "lunebar/testing/fake_apps.hpp"
+#include "lunebar/testing/fake_scheduler.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace std::chrono_literals;
+using namespace lunebar;
+using core::AppEntry;
+
+namespace {
+
+AppEntry app(std::string id, std::optional<std::string> wm_class = std::nullopt) {
+    return {.id = std::move(id),
+            .name = {},
+            .icon = std::nullopt,
+            .wm_class = std::move(wm_class),
+            .actions = {}};
+}
+
+std::string found_id(const std::vector<AppEntry>& entries, std::string_view app_id) {
+    const auto* found = core::find_app(entries, app_id);
+    return found != nullptr ? found->id : "(none)";
+}
+
+struct Fixture {
+    testing::FakeScheduler scheduler;
+    core::ThreadPool pool{1};
+    testing::FakeAppSource source;
+    core::AppIndex index{source, pool, scheduler};
+    core::TaskScope scope;
+
+    // Starts a lookup; the answer is in `answers` once the scheduler has run it.
+    void ask(std::string app_id) {
+        scope.spawn(
+            [](std::stop_token stop, core::AppIndex& apps, std::string asked,
+               std::vector<std::string>& out) -> core::Task<void> {
+                const auto entry = co_await apps.lookup(std::move(asked), stop);
+                out.push_back(entry ? entry->id : "(none)");
+            },
+            std::ref(index), std::move(app_id), std::ref(answers));
+    }
+
+    void settle() {
+        while (index.reading()) {
+            REQUIRE(scheduler.wait_and_drain(2s));
+        }
+        scheduler.run_until_idle();
+    }
+
+    std::vector<std::string> answers;
+};
+
+} // namespace
+
+TEST_CASE("an app is found by the most confident match first", "[core][apps]") {
+    const std::vector<AppEntry> entries{app("org.gnome.Nautilus"), app("firefox"),
+                                        app("code", "Code"), app("org.wezfurlong.wezterm"),
+                                        app("Firefox")};
+    CHECK(found_id(entries, "Firefox") == "Firefox");
+    CHECK(found_id(entries, "FIREFOX") == "firefox");
+    CHECK(found_id(entries, "code-oss") == "(none)");
+    CHECK(found_id(entries, "Code") == "code");
+    CHECK(found_id(entries, "nautilus") == "org.gnome.Nautilus");
+    CHECK(found_id(entries, "wezterm") == "org.wezfurlong.wezterm");
+    CHECK(found_id(entries, "org.mozilla.firefox") == "firefox");
+    CHECK(found_id(entries, "") == "(none)");
+}
+
+TEST_CASE("a faked index answers at once", "[core][apps]") {
+    Fixture f;
+    f.index.fake({app("firefox")});
+    const auto hit = f.index.lookup_now("firefox");
+    REQUIRE(hit);
+    CHECK(hit->has_value());
+    const auto miss = f.index.lookup_now("nope");
+    REQUIRE(miss);
+    CHECK_FALSE(miss->has_value());
+    CHECK(f.source.reads() == 0);
+}
+
+TEST_CASE("the first lookup reads the apps once and answers every waiter", "[core][apps]") {
+    Fixture f;
+    f.source.set({app("firefox")});
+    CHECK_FALSE(f.index.lookup_now("firefox"));
+    CHECK(f.index.reading());
+    f.ask("firefox");
+    f.ask("nope");
+    f.settle();
+    CHECK(f.answers == std::vector<std::string>{"firefox", "(none)"});
+    CHECK(f.source.reads() == 1);
+    CHECK(f.index.lookup_now("firefox"));
+}
+
+TEST_CASE("a change after a read has the next lookup read again", "[core][apps]") {
+    Fixture f;
+    f.source.set({app("firefox")});
+    f.ask("firefox");
+    f.settle();
+    f.source.set({app("firefox"), app("code")});
+    f.index.changed();
+    f.ask("code");
+    f.settle();
+    CHECK(f.answers == std::vector<std::string>{"firefox", "code"});
+    CHECK(f.source.reads() == 2);
+}
+
+TEST_CASE("a change during a read has it start over, and still answers", "[core][apps]") {
+    Fixture f;
+    f.source.set({app("firefox")});
+    f.ask("code");
+    f.index.changed();
+    f.source.set({app("code")});
+    f.settle();
+    CHECK(f.answers == std::vector<std::string>{"code"});
+    CHECK(f.source.reads() >= 2);
+}
+
+TEST_CASE("a lookup that is stopped does not stop the read", "[core][apps]") {
+    Fixture f;
+    f.source.set({app("firefox")});
+    {
+        std::stop_source stop;
+        core::TaskScope scope;
+        scope.spawn(
+            [](core::AppIndex& apps, std::stop_token token) -> core::Task<void> {
+                (void)co_await apps.lookup("firefox", token);
+            },
+            std::ref(f.index), stop.get_token());
+        stop.request_stop();
+        f.scheduler.run_until_idle();
+    }
+    f.settle();
+    CHECK(f.index.lookup_now("firefox"));
+}

@@ -1,4 +1,5 @@
 core_sources = files(
+    'src/apps.cpp',
     'src/assert.cpp',
     'src/error.cpp',
     'src/files.cpp',

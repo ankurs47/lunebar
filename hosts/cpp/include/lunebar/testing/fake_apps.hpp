@@ -1,0 +1,49 @@
+#pragma once
+
+#include "lunebar/core/apps.hpp"
+#include "lunebar/core/error.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace lunebar::testing {
+
+/// A `core::AppSource` with the apps a test gives it; `reads()` counts how often it was read.
+class FakeAppSource final : public core::AppSource {
+public:
+    void set(std::vector<core::AppEntry> entries) {
+        const std::scoped_lock lock(mutex_);
+        entries_ = std::move(entries);
+    }
+    [[nodiscard]] int reads() const { return reads_.load(); }
+
+    [[nodiscard]] std::vector<core::AppEntry> read() override {
+        reads_.fetch_add(1);
+        const std::scoped_lock lock(mutex_);
+        return entries_;
+    }
+
+private:
+    std::mutex mutex_;
+    std::vector<core::AppEntry> entries_;
+    std::atomic<int> reads_ = 0;
+};
+
+/// A `core::AppLauncher` that records what it was asked to start, and knows only `known`.
+class FakeAppLauncher final : public core::AppLauncher {
+public:
+    std::vector<std::string> known;
+    std::vector<std::string> launched; // "id" or "id#action"
+
+    void launch(std::string_view id, std::optional<std::string_view> action) override {
+        if (std::ranges::find(known, id) == known.end()) {
+            throw core::Error::failed("no app '" + std::string(id) + "'");
+        }
+        launched.push_back(std::string(id) + (action ? "#" + std::string(*action) : ""));
+    }
+};
+
+} // namespace lunebar::testing
