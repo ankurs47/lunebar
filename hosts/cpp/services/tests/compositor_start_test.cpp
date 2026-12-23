@@ -23,7 +23,7 @@ public:
         : name_(std::move(name)), caps_(caps), workspaces_(std::move(workspaces)) {}
 
     [[nodiscard]] std::string_view name() const noexcept override { return name_; }
-    [[nodiscard]] core::Task<Caps> start(const Wayland& /*wayland*/, Items& items,
+    [[nodiscard]] core::Task<Caps> start(Wayland /*wayland*/, Items& items,
                                          std::stop_token /*stop*/) override {
         ++starts;
         if (!caps_) {

@@ -30,8 +30,9 @@ public:
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
     /// Connects, fills `items` with the first snapshot and keeps them up to date, and returns the
     /// capabilities of its own: what the globals give every backend is added after. Throws
-    /// `core::Error` with the reason when it can't.
-    [[nodiscard]] virtual core::Task<Caps> start(const Wayland& wayland, Items& items,
+    /// `core::Error` with the reason when it can't. `wayland` is by value: a coroutine keeps a
+    /// reference parameter as a reference, to what a caller may have left by the first suspend.
+    [[nodiscard]] virtual core::Task<Caps> start(Wayland wayland, Items& items,
                                                  std::stop_token stop) = 0;
     /// The bar's outputs or their connector names changed.
     virtual void outputs_changed() = 0;
@@ -47,7 +48,7 @@ public:
 class NoBackend final : public Backend {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "none"; }
-    [[nodiscard]] core::Task<Caps> start(const Wayland& wayland, Items& items,
+    [[nodiscard]] core::Task<Caps> start(Wayland wayland, Items& items,
                                          std::stop_token stop) override;
     void outputs_changed() override {}
     [[nodiscard]] std::expected<void, std::string> run(const Command& command) override;

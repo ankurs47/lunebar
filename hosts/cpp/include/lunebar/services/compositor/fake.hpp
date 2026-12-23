@@ -11,7 +11,7 @@ namespace lunebar::services::compositor {
 class FakeBackend final : public Backend {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "fake"; }
-    [[nodiscard]] core::Task<Caps> start(const Wayland& wayland, Items& items,
+    [[nodiscard]] core::Task<Caps> start(Wayland wayland, Items& items,
                                          std::stop_token stop) override;
     void outputs_changed() override {}
     [[nodiscard]] std::expected<void, std::string> run(const Command& command) override;
