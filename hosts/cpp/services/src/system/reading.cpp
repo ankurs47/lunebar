@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <numeric>
 #include <unistd.h>
 
@@ -36,7 +37,8 @@ std::optional<double> frequency(std::uint32_t core) {
     }
     double khz = 0;
     const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), khz);
-    return error == std::errc{} ? std::optional(khz * 1000.0) : std::nullopt;
+    // `from_chars` accepts "nan" and "inf": one would poison the average.
+    return error == std::errc{} && std::isfinite(khz) ? std::optional(khz * 1000.0) : std::nullopt;
 }
 
 std::vector<Disk> read_disks() {

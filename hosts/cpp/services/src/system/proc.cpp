@@ -11,12 +11,27 @@ namespace {
 
 using namespace std::string_view_literals;
 
+bool is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+std::string_view trimmed(std::string_view text) {
+    while (!text.empty() && is_space(text.front())) {
+        text.remove_prefix(1);
+    }
+    while (!text.empty() && is_space(text.back())) {
+        text.remove_suffix(1);
+    }
+    return text;
+}
+
+// The runs of text between whitespace.
 std::vector<std::string_view> words(std::string_view line) {
     std::vector<std::string_view> found;
-    for (const auto word : std::views::split(line, ' ')) {
-        if (!word.empty()) {
-            found.emplace_back(word.begin(), word.end());
-        }
+    while (!(line = trimmed(line)).empty()) {
+        const auto end = std::ranges::find_if(line, is_space);
+        found.push_back(line.substr(0, static_cast<std::size_t>(end - line.begin())));
+        line.remove_prefix(found.back().size());
     }
     return found;
 }
@@ -40,6 +55,10 @@ template <typename Number> std::optional<Number> number(std::string_view text) {
 
 // `cpu  user nice system idle iowait irq softirq steal ...`; an old kernel has four columns.
 std::optional<Times> times_of(const std::vector<std::string_view>& columns) {
+    constexpr std::size_t required = 5; // the name, then user, nice, system and idle
+    if (columns.size() < required) {
+        return std::nullopt;
+    }
     std::array<std::uint64_t, 8> jiffies{};
     for (std::size_t i = 0; i < jiffies.size() && i + 1 < columns.size(); ++i) {
         const auto value = number<std::uint64_t>(columns[i + 1]);
@@ -159,16 +178,14 @@ std::optional<std::string> parse_model(std::string_view text) {
 std::vector<std::uint32_t> online(std::string_view list) {
     std::vector<std::uint32_t> found;
     for (const auto part : std::views::split(list, ',')) {
-        std::string_view range(part.begin(), part.end());
-        while (!range.empty() && (range.back() == '\n' || range.back() == ' ')) {
-            range.remove_suffix(1);
-        }
+        const auto range = trimmed(std::string_view(part.begin(), part.end()));
         const auto dash = range.find('-');
         const auto from = number<std::uint32_t>(range.substr(0, dash));
         const auto to =
             dash == std::string_view::npos ? from : number<std::uint32_t>(range.substr(dash + 1));
-        for (std::uint32_t at = from.value_or(1); from && to && at <= *to; ++at) {
-            found.push_back(at);
+        // Counted wide: a range that ends at the largest number must not wrap around.
+        for (std::uint64_t at = from.value_or(1); from && to && at <= *to; ++at) {
+            found.push_back(static_cast<std::uint32_t>(at));
         }
     }
     return found;

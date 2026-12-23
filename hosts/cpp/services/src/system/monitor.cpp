@@ -66,17 +66,25 @@ Wanted Monitor::wanted() const {
 core::Task<void> Monitor::read_in_background(std::stop_token stop, std::weak_ptr<Monitor> weak,
                                              core::ThreadPool* pool, core::Scheduler* scheduler,
                                              Wanted wanted, std::uint64_t generation) {
+    std::shared_ptr<Monitor> self;
     try {
-        auto now = co_await pool->run(*scheduler, stop, [wanted] { return read(wanted); });
-        if (const auto self = weak.lock()) {
+        const auto now = co_await pool->run(*scheduler, stop, [wanted] { return read(wanted); });
+        self = weak.lock();
+        if (self) {
             self->received(generation, now);
         }
     } catch (const std::exception& error) {
         core::log_warn("system", "a reading failed: {}", error.what());
         // A read that failed (a parser on odd input) frees the next tick.
-        if (const auto self = weak.lock(); self && generation == self->generation_) {
+        self = weak.lock();
+        if (self && generation == self->generation_) {
             self->reading_ = false;
         }
+    }
+    // A listener may have dropped the last other owner: the monitor owns the scope this coroutine
+    // runs in, so it must not be destroyed from here.
+    if (self) {
+        scheduler->post([keep = std::move(self)] {});
     }
 }
 
