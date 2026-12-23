@@ -134,6 +134,7 @@ if get_option('tests')
     ui_test_exe = executable(
         'ui_test',
         'ui/tests/ui_main.cpp',
+        'ui/tests/events_test.cpp',
         'ui/tests/property_binder_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [ui_dep, dependency('catch2')],
