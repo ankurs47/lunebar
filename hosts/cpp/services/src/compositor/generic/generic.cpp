@@ -292,6 +292,8 @@ Protocols::~Protocols() {
         zwlr_foreign_toplevel_manager_v1_destroy(toplevel_manager_);
     }
     if (workspace_manager_ != nullptr) {
+        // `destroy` only frees the proxy; the compositor ends its side on `stop`.
+        ext_workspace_manager_v1_stop(workspace_manager_);
         ext_workspace_manager_v1_destroy(workspace_manager_);
     }
     if (seat_ != nullptr) {
