@@ -12,8 +12,10 @@ namespace lunebar::app {
 /// does. Held by the runtime's bridge, so it lives as long as the runtime can call it.
 class AppHandlers final : public contract::bindings::app::Handlers {
 public:
-    AppHandlers(App& app, std::weak_ptr<Runtime> runtime) noexcept
-        : app_(app), runtime_(std::move(runtime)) {}
+    /// `app_alive` is `App::lifetime()`: a runtime's bridge may outlive the app (its engine is
+    /// destroyed after the JS entry that shut it down), and what it still calls then does nothing.
+    AppHandlers(App& app, std::weak_ptr<const bool> app_alive, std::weak_ptr<Runtime> runtime)
+        : app_(app), app_alive_(std::move(app_alive)), runtime_(std::move(runtime)) {}
 
     contract::Value set_bars(std::span<const contract::Value> placements) override;
     contract::Value set_content(std::string key, std::uint32_t widget) override;
@@ -36,6 +38,7 @@ private:
     [[nodiscard]] std::shared_ptr<Runtime> active_runtime() const;
 
     App& app_;
+    std::weak_ptr<const bool> app_alive_;
     std::weak_ptr<Runtime> runtime_;
 };
 

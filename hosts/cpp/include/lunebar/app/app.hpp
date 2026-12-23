@@ -18,7 +18,9 @@
 namespace lunebar::app {
 
 /// Starts a runtime that has the app's host functions registered through the function it is
-/// given. Throws `core::Error` when the runtime cannot start.
+/// given. The registered functions refer to what that function captured, so the factory must keep
+/// it for the bridge's whole life, as `bridge::Options::register_functions` does. Throws
+/// `core::Error` when the runtime cannot start.
 using BridgeFactory = std::move_only_function<std::shared_ptr<bridge::Bridge>(
     std::move_only_function<void(bridge::Registrar&)>)>;
 

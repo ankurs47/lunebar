@@ -131,7 +131,6 @@ struct Fixture : app::ConfigObserver {
     }
 
     ~Fixture() override {
-        app->shutdown();
         app.reset();
         scheduler.run_until_idle();
     }
@@ -236,6 +235,28 @@ TEST_CASE("a boot.js that throws fails the load by the runtime's role", "[app]")
     REQUIRE(f.events.size() == 2);
     CHECK(f.events[0].starts_with("failed boot.js failed"));
     CHECK_FALSE(f.app->is_reloading());
+}
+
+TEST_CASE("a boot.js that throws after it reported its load reports nothing more", "[app]") {
+    Fixture f;
+    f.boots.push_back(std::string(kBars) + loaded());
+    f.app->start_first_runtime();
+    f.events.clear();
+    f.boots.push_back(std::string(kBars) + loaded() + "throw new Error('late');\n");
+    f.app->reload();
+    // The reload was accepted before boot.js threw: it is the active runtime now, and its load
+    // is not reported failed after it was reported done.
+    CHECK(f.events == std::vector<std::string>{"ran true -", "watch", "reloaded"});
+    CHECK_FALSE(f.app->is_reloading());
+}
+
+TEST_CASE("destroying the app shuts its runtimes down", "[app]") {
+    Fixture f;
+    f.boots.push_back(std::string(kBars) + loaded());
+    f.app->start_first_runtime();
+    const auto bridge = f.app->active()->bridge;
+    f.app.reset();
+    CHECK(bridge->is_shut_down());
 }
 
 TEST_CASE("nothing reloads before the first runtime, and a runtime that cannot start quits",

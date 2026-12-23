@@ -37,7 +37,7 @@ private:
 
 std::optional<AppHandlers::Caller> AppHandlers::caller() const {
     auto runtime = runtime_.lock();
-    if (!runtime) {
+    if (!runtime || app_alive_.expired()) {
         return std::nullopt;
     }
     const auto role = app_.role_of(*runtime);

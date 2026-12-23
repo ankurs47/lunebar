@@ -104,7 +104,8 @@ struct Options {
     EngineFactory make_engine;
     /// Called by JS's `host.exit(code)`.
     std::move_only_function<void(int)> on_exit;
-    /// Adds the embedder's own host functions (the app's: bars, styles, reload).
+    /// Adds the embedder's own host functions (the app's: bars, styles, reload). The bridge keeps
+    /// it, and what it captured, for its whole life: the functions it registers may refer to that.
     std::move_only_function<void(Registrar&)> register_functions;
     std::ostream& out;
     std::ostream& err;

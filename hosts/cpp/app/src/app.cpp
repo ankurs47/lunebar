@@ -17,7 +17,10 @@ App::App(Parts parts)
       windows_(std::move(parts.gtk_app), [this](const std::string& key) { closed(key); }) {
 }
 
-App::~App() = default;
+// Every runtime is shut down by `shutdown`, never dropped: one may have JS on its stack.
+App::~App() {
+    shutdown();
+}
 
 std::shared_ptr<Runtime> App::active() const {
     const auto* const runtime = runtimes_.active();
@@ -40,7 +43,7 @@ std::optional<Role> App::role_of(const Runtime& runtime) const {
 // A runtime with nothing loaded yet. Its handlers live in its bridge's options.
 std::shared_ptr<Runtime> App::new_runtime() {
     auto runtime = std::make_shared<Runtime>();
-    auto handlers = std::make_shared<AppHandlers>(*this, runtime);
+    auto handlers = std::make_shared<AppHandlers>(*this, alive_, runtime);
     runtime->bridge = make_bridge_([handlers = std::move(handlers)](bridge::Registrar& registrar) {
         contract::bindings::app::register_handlers(registrar, *handlers);
     });
@@ -96,9 +99,14 @@ void App::reload() {
 // runtime is in `runtimes_` already: those calls find it by pointer.
 void App::boot(const std::shared_ptr<Runtime>& runtime, Role role) {
     const auto imported = runtime->bridge->import("lunebar:/lunebar/runtime/boot.js");
-    if (!imported) {
-        const auto message = std::format("boot.js failed: {}", imported.error().describe());
-        core::log_error("app", "{}", message);
+    if (imported) {
+        return;
+    }
+    const auto message = std::format("boot.js failed: {}", imported.error().describe());
+    core::log_error("app", "{}", message);
+    // It may have reported its load before it threw, or been replaced by a newer reload since:
+    // only a runtime still in the role it started in has anything left to report.
+    if (role_of(*runtime) == role) {
         config_failed(*runtime, role, message);
     }
 }
@@ -132,7 +140,8 @@ void App::accept(bool notify_errors) {
     if (!old) {
         return;
     }
-    const auto& fresh = *runtimes_.active();
+    // A copy: what the calls below do may reach back into the app.
+    const auto fresh = *runtimes_.active();
     // Frees its widgets, which leave the windows; the new runtime fills them below.
     (*old)->bridge->shutdown();
     windows_.forget_content();
@@ -145,11 +154,13 @@ void App::accept(bool notify_errors) {
 }
 
 void App::reject(const std::string& error) {
+    const auto failed = runtimes_.reject();
+    if (!failed) {
+        return;
+    }
     // From the failed runtime's own JS: shutdown is safe there, its engine goes once the entry
     // returns.
-    if (const auto failed = runtimes_.reject()) {
-        (*failed)->bridge->shutdown();
-    }
+    (*failed)->bridge->shutdown();
     observer_.config_failed(error);
     observer_.reloaded(std::unexpected(error));
 }
