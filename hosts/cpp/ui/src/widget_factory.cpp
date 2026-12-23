@@ -13,6 +13,9 @@ using contract::HostError;
 
 namespace {
 
+// The C constructors, on purpose: a gtkmm constructor (`Gtk::Label()`) registers a derived GType,
+// `gtkmm__GtkLabel`, which would show in `inspect`, in errors and to CSS type selectors. A widget
+// made here is wrapped by gtkmm when something asks for its wrapper.
 struct Primitive {
     std::string_view name;
     GtkWidget* (*make)();
