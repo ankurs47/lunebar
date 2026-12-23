@@ -100,6 +100,7 @@ if get_option('tests')
         'core/tests/files_test.cpp',
         'core/tests/frame_id_test.cpp',
         'core/tests/http_test.cpp',
+        'core/tests/icons_test.cpp',
         'core/tests/lines_test.cpp',
         'core/tests/secrets_test.cpp',
         'core/tests/time_test.cpp',
