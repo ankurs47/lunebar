@@ -14,6 +14,7 @@
 
 #include "test_context.hpp"
 
+#include <giomm/dbuserror.h>
 #include <giomm/error.h>
 #include <giomm/init.h>
 #include <giomm/subprocess.h>
