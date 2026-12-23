@@ -70,6 +70,9 @@ private:
                  .member = "PrepareForSleep",
                  .path = platform::dbus::logind::manager().path},
                 [events](const std::string&, const Glib::VariantContainerBase& parameters) {
+                    if (parameters.get_type_string() != "(b)") {
+                        return;
+                    }
                     Glib::Variant<bool> sleeping;
                     parameters.get_child(sleeping, 0);
                     if (!sleeping.get()) {
