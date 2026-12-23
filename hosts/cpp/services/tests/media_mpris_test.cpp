@@ -202,3 +202,19 @@ TEST_CASE("a player that appears or goes is followed", "[services][media][mpris]
     }
     REQUIRE(r.loop.pump([&] { return mpris->snapshot().players.empty(); }));
 }
+
+TEST_CASE("a listed name that has no owner any more is not a player", "[services][media][mpris]") {
+    Running r;
+    if (!r.bus) {
+        SKIP("no dbus-daemon");
+    }
+    const auto mpris = Mpris::make(r.scheduler, Bus::given(r.bus->connect()));
+    mpris->follow({.players = true});
+    REQUIRE(r.loop.pump([&] { return mpris->snapshot().available; }));
+    // The name left while `ListNames` was out: its departure came before the listing said it was
+    // there, so nothing is left to remove it.
+    mpris->add_player("org.mpris.MediaPlayer2.gone");
+    r.loop.pump_for(std::chrono::milliseconds(200));
+    CHECK(mpris->snapshot().players.empty());
+    CHECK(mpris->player_ids().empty());
+}

@@ -93,6 +93,12 @@ core::Task<void> Mpris::open(std::stop_token stop, std::weak_ptr<Mpris> weak,
     if (root) {
         player = co_await open_proxy(scheduler, connection, name, kPlayerInterface, stop);
     }
+    // A proxy for a name with no owner is made all the same. The departure of a name that left
+    // while `ListNames` was out is handled before the listing says it is there: this is the only
+    // place that notices.
+    if (player && player->get_name_owner().empty()) {
+        player.reset();
+    }
     const auto self = weak.lock();
     if (!self || stop.stop_requested()) {
         co_return;

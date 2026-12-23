@@ -41,6 +41,9 @@ public:
     [[nodiscard]] Write send(Request request) override;
 
     [[nodiscard]] bool following() const noexcept { return session_ != nullptr; }
+    /// Opens a player the bus has listed or announced, unless it is here or on its way. Public
+    /// for tests that list a name the bus no longer has.
+    void add_player(const std::string& name);
     /// The ids of the players with proxies, for tests.
     [[nodiscard]] std::vector<std::string> player_ids() const;
     /// A player's player-interface proxy, for tests that check it is freed.
@@ -103,7 +106,6 @@ private:
                                     core::Scheduler* scheduler, platform::dbus::Bus bus);
 
     // The players and their positions (players.cpp).
-    void add_player(const std::string& name);
     void arrived(const std::string& name, std::optional<Entry> made);
     void sync_position(const std::string& name);
     void position_read(const std::string& name, std::optional<Position> position);
