@@ -31,6 +31,27 @@ StyleSource built_in(std::string_view name) {
     return {.built_in = std::string(name), .file = {}};
 }
 
+// The theme's own source: the config folder's `themes/<name>/theme.css`, else a built-in one.
+// Logs and answers nothing for a name that is neither.
+std::optional<StyleSource> theme_source(const std::filesystem::path& config_dir,
+                                        std::span<const contract::EmbeddedFile> embedded,
+                                        std::string_view name) {
+    const auto user_file = config_dir / "themes" / name / "theme.css";
+    std::error_code ignored;
+    if (std::filesystem::exists(user_file, ignored)) {
+        return StyleSource{.built_in = {}, .file = user_file};
+    }
+    if (const auto built = std::format("data/themes/{}/theme.css", name);
+        has_embedded(embedded, built)) {
+        return built_in(built);
+    }
+    core::log_error("config",
+                    "theme '{}': no themes/{}/theme.css in the config folder, and no built-in "
+                    "theme of that name",
+                    name, name);
+    return std::nullopt;
+}
+
 } // namespace
 
 struct Styles::Sheets {
@@ -62,12 +83,14 @@ Styles::Styles(GdkDisplay* display, std::filesystem::path config_dir,
     sheets_->base = make(built_in(kBase), kBasePriority, false);
     sheets_->palette = make(built_in(kPalette), kPalettePriority, false);
     sheets_->user = make({.built_in = {}, .file = config_dir_ / "style.css"}, kUserPriority, true);
-    follow_color_scheme();
     for (auto* sheet : sheets_->all()) {
         sheet->load();
     }
     watch_files();
     report_errors();
+    // Last: a handler on GTK's settings holds `this`, and a constructor that throws earlier
+    // never runs the destructor that removes it.
+    follow_color_scheme();
 }
 
 Styles::~Styles() {
@@ -97,31 +120,17 @@ void Styles::set_base(bool wanted) {
 // The theme's stylesheet over the palette; none for the built-in default, which the palette
 // already is. An unknown theme keeps the current one.
 void Styles::set_theme(std::string_view name) {
-    StyleSource wanted;
-    const auto user_file = config_dir_ / "themes" / name / "theme.css";
-    std::error_code ignored;
-    if (std::filesystem::exists(user_file, ignored)) {
-        wanted.file = user_file;
-    } else if (const auto built = std::format("data/themes/{}/theme.css", name);
-               has_embedded(embedded_, built)) {
-        wanted.built_in = built;
-    } else {
-        core::log_error("config",
-                        "theme '{}': no themes/{}/theme.css in the config folder, and no built-in "
-                        "theme of that name",
-                        name, name);
+    auto source = theme_source(config_dir_, embedded_, name);
+    if (!source) {
         return;
     }
-    if (wanted == built_in(kPalette)) {
-        wanted = {};
-    }
-    const bool none = wanted.file.empty() && wanted.built_in.empty();
-    if (sheets_->theme ? (!none && sheets_->theme->source() == wanted) : none) {
+    const bool none = *source == built_in(kPalette);
+    if (sheets_->theme ? (!none && sheets_->theme->source() == *source) : none) {
         return;
     }
     sheets_->theme.reset();
     if (!none) {
-        sheets_->theme = std::make_unique<Stylesheet>(std::move(wanted), kThemePriority, false,
+        sheets_->theme = std::make_unique<Stylesheet>(std::move(*source), kThemePriority, false,
                                                       display_, config_dir_, embedded_);
         sheets_->theme->load();
     }
@@ -173,8 +182,9 @@ void Styles::report_errors() {
     }
 }
 
-// Reloads each stylesheet that depends on `changed`, then watches what they import now.
-void Styles::reload(const std::filesystem::path& changed) {
+// Reloads each stylesheet that depends on `changed`, then watches what they import now. By value:
+// the caller's own copy lives in the watch's callback, and `watch_files` may drop that watch.
+void Styles::reload(std::filesystem::path changed) {
     for (auto* sheet : sheets_->all()) {
         if (std::ranges::find(sheet->files(), changed) != sheet->files().end()) {
             sheet->load();

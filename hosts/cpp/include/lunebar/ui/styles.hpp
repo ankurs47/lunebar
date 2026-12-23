@@ -43,7 +43,7 @@ public:
 private:
     struct Sheets;
 
-    void reload(const std::filesystem::path& changed);
+    void reload(std::filesystem::path changed);
     void watch_files();
     void report_errors();
     void follow_color_scheme();

@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <unistd.h>
 
 using namespace lunebar;
 namespace fs = std::filesystem;
@@ -22,7 +23,9 @@ constexpr contract::EmbeddedFile kEmbedded[] = {
 };
 
 struct TempDir {
-    TempDir() : path(fs::temp_directory_path() / "lunebar-styles-test") {
+    // Per process, so test binaries running at once do not remove each other's files.
+    TempDir()
+        : path(fs::temp_directory_path() / ("lunebar-styles-test-" + std::to_string(::getpid()))) {
         fs::remove_all(path);
         fs::create_directories(path);
     }
@@ -146,6 +149,20 @@ TEST_CASE("what a stylesheet imports is watched, and changing it reloads", "[ui]
     f.dir.write("part.css", ".probe { color: rgb(11,0,0); }");
     f.watcher.changed((f.dir.path / "part.css").string());
     CHECK(red_of("probe") == 11);
+}
+
+TEST_CASE("a reload that drops the watch of the file that changed is safe", "[ui][styles]") {
+    Fixture f;
+    f.dir.write("style.css", "@import \"part.css\";");
+    f.dir.write("part.css", ".probe { color: rgb(10,0,0); }");
+    const auto styles = f.make();
+    const auto part = (f.dir.path / "part.css").string();
+    // style.css stops importing the partial; the partial's own event comes first, and the reload
+    // it runs ends the partial's watch from inside that watch's callback.
+    f.dir.write("style.css", ".probe { color: rgb(12,0,0); }");
+    f.watcher.changed(part);
+    CHECK(red_of("probe") == 12);
+    CHECK(std::ranges::count(f.watcher.watched(), part) == 0);
 }
 
 TEST_CASE("destroying the styles removes the sheets and the watches", "[ui][styles]") {

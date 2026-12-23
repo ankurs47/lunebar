@@ -17,10 +17,11 @@ std::string shown_path(const std::filesystem::path& path, const std::filesystem:
     return (inside ? relative : path).string();
 }
 
-void apply_scheme(GtkCssProvider* provider) {
+void apply_scheme(GtkCssProvider* provider, GdkDisplay* display) {
     constexpr const char* kSetting = "gtk-interface-color-scheme";
     constexpr const char* kProperty = "prefers-color-scheme";
-    GtkSettings* settings = gtk_settings_get_default();
+    // The display's own settings, as `Styles` watches: not the default display's.
+    GtkSettings* settings = gtk_settings_get_for_display(display);
     GParamSpec* from = settings != nullptr
                            ? g_object_class_find_property(G_OBJECT_GET_CLASS(settings), kSetting)
                            : nullptr;
@@ -102,7 +103,7 @@ void Stylesheet::unload() {
 
 void Stylesheet::apply_color_scheme() {
     if (provider_ != nullptr) {
-        apply_scheme(provider_);
+        apply_scheme(provider_, display_);
     }
 }
 
@@ -114,7 +115,7 @@ bool Stylesheet::missing() const {
 // A new provider with the source parsed into it, and the errors on the way.
 GtkCssProvider* Stylesheet::parse(ParseErrors& errors) const {
     GtkCssProvider* next = gtk_css_provider_new();
-    apply_scheme(next);
+    apply_scheme(next, display_);
     const auto id =
         g_signal_connect(next, "parsing-error", G_CALLBACK(&ParseErrors::collect), &errors);
     if (source_.file.empty()) {
