@@ -20,6 +20,7 @@ services_sources = files(
     'src/caps.cpp',
     'src/feeds.cpp',
     'src/network/model.cpp',
+    'src/network/profiles.cpp',
     'src/network/rates.cpp',
     'src/network/service.cpp',
     'src/network/snapshot.cpp',
