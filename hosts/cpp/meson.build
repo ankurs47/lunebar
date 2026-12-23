@@ -186,6 +186,16 @@ if get_option('tests')
     )
     test('widgets_tests', widgets_test_exe)
 
+    main_test_exe = executable(
+        'main_test',
+        'main/src/service_fakes.cpp',
+        'main/tests/service_fakes_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [contract_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('main_tests', main_test_exe)
+
     services_test_exe = executable(
         'services_test',
         'services/tests/caps_test.cpp',
@@ -338,6 +348,7 @@ if get_option('tests')
             '--allow', 'lunebar/contract/',
             '--allow', 'lunebar/bridge/',
             '--allow', 'lunebar/pick/',
+            '--allow', 'lunebar/services/',
             '--allow', 'lunebar/ui/',
             '--allow-system', 'glib',
             '--allow-system', 'gio',

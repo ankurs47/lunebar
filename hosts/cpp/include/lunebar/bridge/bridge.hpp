@@ -14,6 +14,7 @@
 #include "lunebar/core/task.hpp"
 #include "lunebar/core/thread_pool.hpp"
 #include "lunebar/core/websocket.hpp"
+#include "lunebar/services/registry.hpp"
 
 #include <glibmm/refptr.h>
 
@@ -47,6 +48,7 @@ class CoreHandlers;
 class GeometryHandlers;
 class IconHandlers;
 class IoHandlers;
+class ServiceHandlers;
 class TimeHandlers;
 class WidgetHandlers;
 
@@ -105,6 +107,8 @@ struct Options {
     /// The installed apps (one index for every runtime of the process) and what starts them.
     core::AppIndex& apps;
     core::AppLauncher& launcher;
+    /// The built-in services (one of each for every runtime of the process).
+    services::Registry& services;
     /// Whether the compositor gives keys to a layer surface asked on demand (`caps.entry_keys`):
     /// an `entry` in a dropdown then asks for them.
     bool entry_keys = false;
@@ -161,6 +165,7 @@ public:
     [[nodiscard]] core::SecretFiles& secret_files() noexcept { return options_.secret_files; }
     [[nodiscard]] core::AppIndex& apps() noexcept { return options_.apps; }
     [[nodiscard]] core::AppLauncher& launcher() noexcept { return options_.launcher; }
+    [[nodiscard]] services::Registry& services() noexcept { return options_.services; }
     [[nodiscard]] bool entry_keys() const noexcept { return options_.entry_keys; }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
         return options_.info.config_dir;
@@ -214,6 +219,7 @@ private:
     std::unique_ptr<GeometryHandlers> geometry_handlers_;
     std::unique_ptr<IconHandlers> icon_handlers_;
     std::unique_ptr<IoHandlers> io_handlers_;
+    std::unique_ptr<ServiceHandlers> service_handlers_;
     std::unique_ptr<TimeHandlers> time_handlers_;
     std::unique_ptr<WidgetHandlers> widget_handlers_;
     std::unique_ptr<contract::Engine> engine_;

@@ -4,6 +4,7 @@
 main_sources = files(
     'src/environment.cpp',
     'src/main.cpp',
+    'src/service_fakes.cpp',
     'src/test_host.cpp',
 )
 
@@ -17,6 +18,7 @@ lunebar_exe = executable(
         cli11_dep,
         engine_dep,
         platform_dep,
+        services_dep,
     ],
     cpp_args: lunebar_cpp_args + ['-DLUNEBAR_VERSION="@0@"'.format(meson.project_version())],
     install: true,

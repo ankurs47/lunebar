@@ -7,6 +7,7 @@ bridge_sources = files(
     'src/picture_loader.cpp',
     'src/process_stream.cpp',
     'src/registrar.cpp',
+    'src/service_handlers.cpp',
     'src/time_handlers.cpp',
     'src/widget_handlers.cpp',
 )
@@ -18,12 +19,12 @@ bridge_lib = static_library(
     'lunebar_bridge',
     bridge_sources,
     include_directories: [lunebar_inc, include_directories('src')],
-    dependencies: [core_dep, contract_dep, pick_dep, ui_dep],
+    dependencies: [core_dep, contract_dep, pick_dep, services_dep, ui_dep],
     cpp_args: lunebar_cpp_args,
 )
 
 bridge_dep = declare_dependency(
     include_directories: lunebar_inc,
     link_with: bridge_lib,
-    dependencies: [core_dep, contract_dep, pick_dep, ui_dep],
+    dependencies: [core_dep, contract_dep, pick_dep, services_dep, ui_dep],
 )
