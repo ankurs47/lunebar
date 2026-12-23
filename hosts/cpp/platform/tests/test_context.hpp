@@ -33,6 +33,9 @@ public:
                 return false;
             }
             context_->iteration(false);
+            // GIO initializes some objects on a worker thread, whose thread-default context is
+            // the global one (an `ObjectManagerClient` subscribes to its signals there).
+            Glib::MainContext::get_default()->iteration(false);
             std::this_thread::sleep_for(1ms);
         }
         return true;

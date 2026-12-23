@@ -56,6 +56,7 @@ call(core::Scheduler& scheduler, Connection connection, Object at, std::string m
                                            std::stop_token stop);
 
 /// A cached property, unboxed from any `v` wrappers; none if the proxy has none by that name.
-[[nodiscard]] Glib::VariantBase cached_property(const Proxy& proxy, const std::string& name);
+[[nodiscard]] Glib::VariantBase cached_property(const Gio::DBus::Proxy& proxy,
+                                                const std::string& name);
 
 } // namespace lunebar::platform::dbus

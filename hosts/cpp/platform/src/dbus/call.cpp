@@ -1,5 +1,6 @@
 #include "lunebar/platform/dbus/call.hpp"
 
+#include "lunebar/platform/dbus/properties.hpp"
 #include "lunebar/platform/gio_call.hpp"
 
 #include <gio/gio.h>
@@ -96,13 +97,10 @@ core::Task<Proxy> make_proxy(core::Scheduler& scheduler, Bus bus, Object at, std
                                   kTimeout, std::move(stop));
 }
 
-Glib::VariantBase cached_property(const Proxy& proxy, const std::string& name) {
+Glib::VariantBase cached_property(const Gio::DBus::Proxy& proxy, const std::string& name) {
     Glib::VariantBase value;
-    proxy->get_cached_property(value, name);
-    while (value && value.get_type_string() == "v") {
-        value = Glib::VariantBase::cast_dynamic<Glib::Variant<Glib::VariantBase>>(value).get();
-    }
-    return value;
+    proxy.get_cached_property(value, name);
+    return unboxed(std::move(value));
 }
 
 } // namespace lunebar::platform::dbus
