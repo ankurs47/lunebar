@@ -302,6 +302,7 @@ if get_option('tests')
     platform_test_exe = executable(
         'platform_test',
         'platform/tests/platform_test.cpp',
+        'platform/tests/png_test.cpp',
         'platform/tests/dbus_host_test.cpp',
         'platform/tests/dbus_test.cpp',
         'platform/tests/wayland_test.cpp',
@@ -378,6 +379,8 @@ if get_option('tests')
             '--allow-system', 'fcntl.h',
             '--allow-system', 'sys/stat.h',
             '--allow-system', 'unistd.h',
+            # The PNG encoder deflates and checksums with zlib.
+            '--allow-system', 'zlib.h',
             meson.current_source_dir() / 'include/lunebar/platform',
             meson.current_source_dir() / 'platform/src',
         ],
