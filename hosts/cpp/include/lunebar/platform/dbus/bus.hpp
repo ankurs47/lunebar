@@ -27,6 +27,8 @@ public:
     [[nodiscard]] static Bus system() { return Bus(Gio::DBus::BusType::SYSTEM); }
     [[nodiscard]] static Bus session() { return Bus(Gio::DBus::BusType::SESSION); }
     [[nodiscard]] static Bus given(Connection connection) { return Bus(std::move(connection)); }
+    /// The bus a daemon listens at (a D-Bus address such as `unix:path=...`).
+    [[nodiscard]] static Bus at(std::string address) { return Bus(Address{std::move(address)}); }
 
     /// Connects; "no answer from the system bus" after `kTimeout`, a `Cancelled` error on `stop`.
     [[nodiscard]] core::Task<Connection> connect(core::Scheduler& scheduler,
@@ -38,10 +40,15 @@ private:
     [[nodiscard]] static core::Task<Connection> connect_to(Bus bus, core::Scheduler& scheduler,
                                                            std::stop_token stop);
 
+    struct Address {
+        std::string text;
+    };
+
     explicit Bus(Gio::DBus::BusType type) : where_(type) {}
     explicit Bus(Connection connection) : where_(std::move(connection)) {}
+    explicit Bus(Address address) : where_(std::move(address)) {}
 
-    std::variant<Gio::DBus::BusType, Connection> where_;
+    std::variant<Gio::DBus::BusType, Connection, Address> where_;
 };
 
 /// The buses `dbus_*` may name: "system" and "session", both the private bus under test.
