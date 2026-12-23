@@ -948,8 +948,8 @@ TEST_CASE("a bad trailing id reports its real position") {
 namespace {
 std::vector<std::string> logged;
 // A log sink must not throw; running out of memory in a test is allowed to end it.
-void capture(core::LogLevel level, std::string_view target,
-             std::string_view message) noexcept { // NOLINT(bugprone-exception-escape)
+void capture(core::LogLevel level, // NOLINT(bugprone-exception-escape)
+             std::string_view target, std::string_view message) noexcept {
     logged.push_back(std::format("{}|{}|{}", core::log_level_name(level), target, message));
 }
 
