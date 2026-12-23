@@ -172,10 +172,10 @@ std::expected<void, std::string> Sway::run(const Command& command) {
     }
     commands_.spawn(
         [](std::stop_token stop, Sway* self, std::string name,
-           std::string line) -> core::Task<void> {
+           std::string text) -> core::Task<void> {
             try {
                 co_await run_command(self->scheduler_, self->connector_, *self->socket_,
-                                     std::move(line), std::move(stop));
+                                     std::move(text), std::move(stop));
             } catch (const core::Error& error) {
                 if (error.kind() != core::ErrorKind::Cancelled) {
                     core::log_warn(kTarget, "{}: {}", name, error.what());
