@@ -10,7 +10,9 @@ lunebar=$(resolve_bin "${1:-}")
 
 startup_ms=1500  # launch to the exclusive zone in place
 # The idle default bar takes about 40 MiB in headless Sway on CI (39 before w.bluetooth, #93).
-pss_kib=$((42 * 1024))
+# The C++ host maps gtkmm and giomm too (about 9 MiB of PSS more on a release build), so its CI
+# job sets LUNEBAR_BUDGET_PSS_MIB.
+pss_kib=$((${LUNEBAR_BUDGET_PSS_MIB:-42} * 1024))
 cpu_pct=1        # idle, over the sample
 
 first=$(outputs | head -1)
