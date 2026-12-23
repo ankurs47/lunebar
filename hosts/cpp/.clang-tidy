@@ -25,6 +25,8 @@ Checks: >
   -readability-uppercase-literal-suffix,
   -readability-trailing-comma
 HeaderFilterRegex: 'hosts/cpp/(include|core|contract|testing|engine|platform|bridge|ui|pick|builtins)/.*\.(hpp|cpp)$'
+# Generated from the schemas; fix the generator, not its output.
+ExcludeHeaderFilterRegex: '/generated/'
 FormatStyle: file
 CheckOptions:
   - key: readability-identifier-naming.ClassCase
@@ -47,5 +49,9 @@ CheckOptions:
     value: CamelCase
   - key: readability-identifier-naming.GlobalConstantPrefix
     value: k
-  # Namespace-scope constants are `kName`; function-local constants stay lower_case like any local
-  # (a ConstexprVariable rule would apply to both).
+  - key: readability-identifier-naming.ClassConstantCase
+    value: CamelCase
+  - key: readability-identifier-naming.ClassConstantPrefix
+    value: k
+  # Namespace-scope and class constants are `kName`; function-local constants stay lower_case like
+  # any local (a ConstexprVariable rule would apply to both).

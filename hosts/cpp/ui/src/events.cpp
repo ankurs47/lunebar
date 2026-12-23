@@ -27,7 +27,7 @@ struct Slot : std::enable_shared_from_this<Slot> {
     void report(Value value) noexcept {
         // JS can free this connection from inside the handler (a click that closes its own
         // popover); the slot stays until the handler returns.
-        const auto keep = shared_from_this();
+        const auto keep = weak_from_this().lock();
         try {
             send(std::move(value));
         } catch (const std::exception& error) {
