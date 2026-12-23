@@ -12,8 +12,8 @@
 using namespace lunebar;
 using namespace lunebar::platform::dbus;
 using namespace std::chrono_literals;
-using testing::kName;
-using testing::kPath;
+using fakes::kName;
+using fakes::kPath;
 
 namespace {
 
@@ -71,7 +71,7 @@ TEST_CASE("a call answers with the reply or the remote error", "[platform][dbus]
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    testing::FakeService service(w.bus->connect());
+    fakes::FakeService service(w.bus->connect());
     service.own_name(true);
     const auto client = w.bus->connect();
     const auto sum = w.wait(call(w.scheduler, client, test_object(), "Add", ints(2, 3),
@@ -106,7 +106,7 @@ TEST_CASE("a proxy has the properties and the call timeout", "[platform][dbus]")
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    testing::FakeService service(w.bus->connect());
+    fakes::FakeService service(w.bus->connect());
     service.own_name(true);
     service.set_count(3);
     const auto made = w.wait(
@@ -138,7 +138,7 @@ TEST_CASE("a call on a proxy goes to its object", "[platform][dbus]") {
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    testing::FakeService service(w.bus->connect());
+    fakes::FakeService service(w.bus->connect());
     service.own_name(true);
     const auto made = w.wait(
         make_proxy(w.scheduler, Bus::given(w.bus->connect()), test_object(), w.scope.stop_token()));
@@ -168,7 +168,7 @@ TEST_CASE("a name watch reports the owner, then none, and stops when dropped", "
         SKIP("no dbus-daemon");
     }
     const auto service_connection = w.bus->connect();
-    testing::FakeService service(service_connection);
+    fakes::FakeService service(service_connection);
     std::vector<std::optional<std::string>> seen;
     std::optional<NameWatch> watch;
     watch.emplace(w.bus->connect(), kName, [&seen](std::optional<std::string_view> owner) {
@@ -262,7 +262,7 @@ TEST_CASE("a watched proxy calls back until dropped, and lets the proxy go", "[p
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    testing::FakeService service(w.bus->connect());
+    fakes::FakeService service(w.bus->connect());
     service.own_name(true);
     const auto client = Bus::given(w.bus->connect());
     auto proxy = w.wait(make_proxy(w.scheduler, client, test_object(), w.scope.stop_token()));

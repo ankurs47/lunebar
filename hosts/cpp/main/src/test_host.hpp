@@ -4,6 +4,7 @@
 #include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/ui/styles.hpp"
 
+#include "fake_bus.hpp"
 #include "service_fakes.hpp"
 
 #include <filesystem>
@@ -70,6 +71,7 @@ private:
     /// Removed with the runtime, as the test's own.
     std::vector<std::filesystem::path> folders_;
     ServiceFakes fakes_;
+    FakeBus bus_;
     std::unique_ptr<ui::Styles> styles_;
     std::vector<std::string> style_errors_;
 };

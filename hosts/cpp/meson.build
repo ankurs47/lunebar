@@ -81,6 +81,7 @@ subdir('engine')
 subdir('builtins')
 subdir('testing')
 subdir('platform')
+subdir('fakes')
 subdir('services')
 subdir('pick')
 subdir('ui')
@@ -230,9 +231,9 @@ if get_option('tests')
         'platform/tests/dbus_host_test.cpp',
         'platform/tests/dbus_test.cpp',
         'platform/tests/dbus_variant_test.cpp',
-        'platform/tests/private_bus.cpp',
+        'platform/tests/fake_object_test.cpp',
         include_directories: [lunebar_inc, include_directories('platform/tests')],
-        dependencies: [platform_dep, catch2_dep],
+        dependencies: [platform_dep, fakes_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     # GLib is not TSan-instrumented: tools/tsan.supp drops the races only it can cause.
@@ -297,6 +298,22 @@ if get_option('tests')
             '--allow-system', 'unistd.h',
             meson.current_source_dir() / 'include/lunebar/platform',
             meson.current_source_dir() / 'platform/src',
+        ],
+    )
+    # `fakes` are what `lunebar --test` and the tests share: `core` and `platform`, GLib/GIO.
+    test(
+        'fakes_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/platform/',
+            '--allow', 'lunebar/fakes/',
+            '--allow-system', 'glib',
+            '--allow-system', 'gio',
+            meson.current_source_dir() / 'include/lunebar/fakes',
+            meson.current_source_dir() / 'fakes/src',
         ],
     )
     # `engine` is the one layer that includes QuickJS; it sees `core` and `contract` and nothing

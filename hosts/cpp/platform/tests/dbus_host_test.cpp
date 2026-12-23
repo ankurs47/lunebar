@@ -82,7 +82,7 @@ TEST_CASE("a property is set boxed once and read unboxed", "[platform][dbus]") {
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    testing::FakeService service(w.bus->connect());
+    fakes::FakeService service(w.bus->connect());
     service.own_name(true);
     const auto made = w.wait(
         make_proxy(w.scheduler, Bus::given(w.bus->connect()), test_object(), w.scope.stop_token()));
@@ -110,7 +110,7 @@ namespace {
 
 struct Proxied {
     World w;
-    std::optional<testing::FakeService> service;
+    std::optional<fakes::FakeService> service;
     Opened opened;
 
     Proxied() {
@@ -221,11 +221,11 @@ TEST_CASE("an object manager is a tree, told again as it changes", "[platform][d
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    testing::FakeService service(w.bus->connect());
+    fakes::FakeService service(w.bus->connect());
     service.own_name(true);
     std::vector<Json> trees;
     auto opened = w.wait(Objects::open(
-        w.scheduler, w.bus->connect(), testing::kName, testing::kManagerPath,
+        w.scheduler, w.bus->connect(), fakes::kName, fakes::kManagerPath,
         [&trees](const Json& tree) { trees.push_back(tree); }, w.scope.stop_token()));
     REQUIRE(opened.value);
     const auto& objects = **opened.value;
@@ -252,11 +252,11 @@ TEST_CASE("an object manager tells nothing once dropped", "[platform][dbus]") {
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    testing::FakeService service(w.bus->connect());
+    fakes::FakeService service(w.bus->connect());
     service.own_name(true);
     int told = 0;
     auto opened = w.wait(Objects::open(
-        w.scheduler, w.bus->connect(), testing::kName, testing::kManagerPath,
+        w.scheduler, w.bus->connect(), fakes::kName, fakes::kManagerPath,
         [&told](const Json&) { ++told; }, w.scope.stop_token()));
     REQUIRE(opened.value);
     service.set_count(1); // a report is queued...
