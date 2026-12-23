@@ -223,21 +223,32 @@ jobs:
         continue-on-error: true
         working-directory: hosts/cpp
         run: |
+          # A header's finding is reported once per file that includes it: count each once.
+          # The pipe's status is run-clang-tidy's, so a missing compile database fails the step.
+          status=0
           run-clang-tidy -quiet -p build-tidy -j"$(nproc)" \
             '/hosts/cpp/(core|contract|engine|platform|bridge|ui|builtins|testing|pick)/(src|tests)/[^/]*\.cpp$' \
-            > "$RUNNER_TEMP/tidy.txt" 2>&1 || true
+            > "$RUNNER_TEMP/tidy.txt" 2>&1 || status=$?
+          grep -E '^[^ ]+:[0-9]+:[0-9]+: (warning|error): ' "$RUNNER_TEMP/tidy.txt" |
+            sort -u > "$RUNNER_TEMP/findings.txt" || true
           {
-            echo "### clang-tidy findings by check"
+            echo "### clang-tidy findings by check ($(wc -l < "$RUNNER_TEMP/findings.txt") in all)"
             echo '```'
-            grep -o '\[[a-z0-9.,-]*\]$' "$RUNNER_TEMP/tidy.txt" | sort | uniq -c | sort -rn || true
+            grep -oE '\[[A-Za-z0-9.,_-]+\]$' "$RUNNER_TEMP/findings.txt" | sort | uniq -c | sort -rn || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          grep -c 'warning:' "$RUNNER_TEMP/tidy.txt" || true
+          if grep -q 'No checks enabled' "$RUNNER_TEMP/tidy.txt"; then
+            echo "clang-tidy found no .clang-tidy"
+            exit 1
+          fi
+          exit "$status"
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: clang-tidy
-          path: ${{ runner.temp }}/tidy.txt
+          path: |
+            ${{ runner.temp }}/tidy.txt
+            ${{ runner.temp }}/findings.txt
           if-no-files-found: ignore
 
   # The one check main's branch protection requires; jobs added above go in `needs`.
