@@ -244,6 +244,8 @@ if get_option('tests')
         'services/tests/feeds_test.cpp',
         'services/tests/hyprland_backend_test.cpp',
         'services/tests/hyprland_model_test.cpp',
+        'services/tests/niri_backend_test.cpp',
+        'services/tests/niri_model_test.cpp',
         'services/tests/location_geoclue_test.cpp',
         'services/tests/location_locator_test.cpp',
         'services/tests/location_service_test.cpp',
