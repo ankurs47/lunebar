@@ -86,6 +86,8 @@ struct Options {
     core::HttpClient& http;
     /// Where `secret` looks first; none in a test that has no keyring.
     core::Keyring* keyring;
+    /// Where `secret` falls back to: files under the config directory's `secrets/`.
+    core::SecretFiles& secret_files;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -134,6 +136,7 @@ public:
     [[nodiscard]] core::SocketConnector& sockets() noexcept { return options_.sockets; }
     [[nodiscard]] core::HttpClient& http() noexcept { return options_.http; }
     [[nodiscard]] core::Keyring* keyring() noexcept { return options_.keyring; }
+    [[nodiscard]] core::SecretFiles& secret_files() noexcept { return options_.secret_files; }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
         return options_.info.config_dir;
     }

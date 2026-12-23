@@ -5,6 +5,7 @@ platform_sources = files(
     'src/gio_socket_connector.cpp',
     'src/glib_scheduler.cpp',
     'src/libsecret_keyring.cpp',
+    'src/posix_secret_files.cpp',
     'src/log_sink.cpp',
     'src/soup_http_client.cpp',
 )

@@ -225,6 +225,10 @@ if get_option('tests')
             '--allow-system', 'sigc++',
             '--allow-system', 'libsoup',
             '--allow-system', 'libsecret',
+            # POSIX: a secret file is checked on the descriptor it is read from.
+            '--allow-system', 'fcntl.h',
+            '--allow-system', 'sys/stat.h',
+            '--allow-system', 'unistd.h',
             meson.current_source_dir() / 'include/lunebar/platform',
             meson.current_source_dir() / 'platform/src',
         ],
