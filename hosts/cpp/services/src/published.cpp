@@ -96,14 +96,17 @@ void Published::publish(std::vector<Value> values) {
     if (!changed) {
         return;
     }
-    // Called outside the list: a subscriber's runtime may unsubscribe while it handles one.
-    std::vector<std::shared_ptr<Subscriber>> receivers;
+    // Called outside the list: a subscriber's runtime may unsubscribe, itself or another, while it
+    // handles one. One that is gone by its turn is not called, and one running stays alive.
+    std::vector<std::weak_ptr<Subscriber>> receivers;
     receivers.reserve(subscribers_.size());
     for (const auto& [id, subscriber] : subscribers_) {
         receivers.push_back(subscriber);
     }
-    for (const auto& subscriber : receivers) {
-        (*subscriber)(*changed);
+    for (const auto& receiver : receivers) {
+        if (const auto subscriber = receiver.lock()) {
+            (*subscriber)(*changed);
+        }
     }
 }
 
