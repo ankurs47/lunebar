@@ -124,21 +124,22 @@ void Pulse::fail_all(const std::string& reason) {
 
 core::Task<void> Pulse::wait_answer(std::weak_ptr<Pulse> weak, core::Scheduler* scheduler,
                                     std::shared_ptr<core::ReadyGate> answered, std::uint64_t id) {
-    std::optional<core::Error> failure;
+    // Gone, or answered: either way nothing is left to track.
+    const auto forget = [&weak, id] {
+        if (const auto self = weak.lock()) {
+            self->answers_.erase(id);
+        }
+    };
     try {
         co_await answered->wait(*scheduler, kRequestTimeout, {});
     } catch (const core::Error& error) {
-        failure = error.kind() == core::ErrorKind::TimedOut
-                      ? failed("the audio server didn't answer")
-                      : error;
+        forget();
+        if (error.kind() == core::ErrorKind::TimedOut) {
+            throw failed("the audio server didn't answer");
+        }
+        throw;
     }
-    // Gone, or answered: either way nothing is left to track.
-    if (const auto self = weak.lock()) {
-        self->answers_.erase(id);
-    }
-    if (failure) {
-        throw *failure;
-    }
+    forget();
 }
 
 } // namespace lunebar::services::audio

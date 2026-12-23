@@ -22,6 +22,7 @@ Stream stream(std::uint32_t id) {
 
 std::vector<std::string> ids(const std::vector<Device>& devices) {
     std::vector<std::string> found;
+    found.reserve(devices.size());
     for (const auto& each : devices) {
         found.push_back(each.id);
     }

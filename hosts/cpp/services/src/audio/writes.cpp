@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <utility>
 
 namespace lunebar::services::audio {
 
@@ -80,7 +81,7 @@ Value of_device(const Device* device, Part part) {
     case Part::Volume:
         return number(device->volume);
     case Part::Muted:
-        return Value(device->muted);
+        return {device->muted};
     case Part::Port:
         return text(device->port);
     }
@@ -95,7 +96,7 @@ Value of_stream(const Stream* stream, Part part) {
     case Part::Volume:
         return number(stream->volume);
     case Part::Muted:
-        return Value(stream->muted);
+        return {stream->muted};
     case Part::Port:
         return {};
     }
@@ -106,7 +107,7 @@ Value of_stream(const Stream* stream, Part part) {
 
 Target stream_target(bool playback, const Value& id, std::string_view what) {
     const auto index = id.as_i64();
-    if (!index || *index < 0 || *index > std::numeric_limits<std::uint32_t>::max()) {
+    if (!index || !std::in_range<std::uint32_t>(*index)) {
         throw HostError::invalid(std::format("audio: {}: a stream id", what));
     }
     const auto value = static_cast<std::uint32_t>(*index);
