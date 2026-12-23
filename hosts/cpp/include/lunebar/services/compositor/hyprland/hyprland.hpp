@@ -56,6 +56,7 @@ public:
     [[nodiscard]] Refetcher<Snapshot>& refetcher() noexcept { return refetcher_; }
 
 private:
+    [[nodiscard]] core::Task<Snapshot> fetch(std::stop_token stop);
     void apply(std::string_view lines);
     void publish();
 

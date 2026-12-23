@@ -93,16 +93,19 @@ Live::Live(core::Scheduler& scheduler, core::SocketConnector& connector, std::st
     : scheduler_(scheduler), connector_(connector), requests_(std::move(requests)), items_(items),
       refetcher_(scheduler,
                  {.backend = "hyprland",
-                  .fetch = [this](std::stop_token stop) -> core::Task<Snapshot> {
-                      std::vector<std::string> replies;
-                      for (const auto query : kQueries) {
-                          replies.push_back(co_await ask(scheduler_, connector_, requests_,
-                                                         std::string(query), stop));
-                      }
-                      co_return Snapshot::parse(replies);
-                  },
+                  .fetch = [this](std::stop_token stop) { return fetch(std::move(stop)); },
                   .set = [this](Snapshot snapshot) { state_.set(std::move(snapshot)); },
                   .publish = [this] { publish(); }}) {
+}
+
+core::Task<Snapshot> Live::fetch(std::stop_token stop) {
+    std::vector<std::string> replies;
+    replies.reserve(kQueries.size());
+    for (const auto query : kQueries) {
+        replies.push_back(
+            co_await ask(scheduler_, connector_, requests_, std::string(query), stop));
+    }
+    co_return Snapshot::parse(replies);
 }
 
 core::Task<void> Live::listen(std::string path, std::stop_token stop) {
@@ -126,7 +129,7 @@ core::Task<void> Live::listen(std::string path, std::stop_token stop) {
                                }
                            },
                        .on_end =
-                           [](std::optional<std::string> error) {
+                           [](const std::optional<std::string>& error) {
                                core::log_warn(kTarget, "hyprland event stream ended: {}",
                                               error.value_or("hyprland closed it"));
                            }});
