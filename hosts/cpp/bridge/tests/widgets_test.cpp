@@ -151,8 +151,10 @@ struct Fixture {
     core::ThreadPool pool{1};
     testing::FakeFileWatcher watcher;
     testing::FakeSecretFiles secret_files;
-    testing::FakeAppSource app_source;
-    core::AppIndex apps{app_source, pool, scheduler};
+    const std::shared_ptr<testing::FakeAppSource> shared_app_source =
+        std::make_shared<testing::FakeAppSource>();
+    testing::FakeAppSource& app_source = *shared_app_source;
+    core::AppIndex apps{shared_app_source, pool, scheduler};
     testing::FakeAppLauncher launcher;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;

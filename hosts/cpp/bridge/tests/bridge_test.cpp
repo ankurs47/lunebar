@@ -253,8 +253,10 @@ struct Fixture {
     testing::FakeWebSocketClient websockets;
     testing::FakeKeyring keyring;
     testing::FakeSecretFiles secret_files;
-    testing::FakeAppSource app_source;
-    core::AppIndex apps{app_source, pool, scheduler};
+    const std::shared_ptr<testing::FakeAppSource> shared_app_source =
+        std::make_shared<testing::FakeAppSource>();
+    testing::FakeAppSource& app_source = *shared_app_source;
+    core::AppIndex apps{shared_app_source, pool, scheduler};
     testing::FakeAppLauncher launcher;
     std::ostringstream out;
     std::ostringstream err;
