@@ -1,5 +1,6 @@
 #include "lunebar/bridge/bridge.hpp"
 
+#include "lunebar/bridge/ipc.hpp"
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/assert.hpp"
 #include "lunebar/core/log.hpp"
@@ -62,6 +63,8 @@ void Bridge::install_host_functions() {
     contract::bindings::icons::register_handlers(registrar, *icon_handlers_);
     io_handlers_ = std::make_unique<IoHandlers>(*this);
     contract::bindings::io::register_handlers(registrar, *io_handlers_);
+    ipc_handlers_ = std::make_unique<IpcHandlers>(options_.scheduler);
+    contract::bindings::ipc::register_handlers(registrar, *ipc_handlers_);
     service_handlers_ = std::make_unique<ServiceHandlers>(*this);
     contract::bindings::services::register_handlers(registrar, *service_handlers_);
     time_handlers_ = std::make_unique<TimeHandlers>(*this);
@@ -113,6 +116,7 @@ void Bridge::shutdown() {
         return;
     }
     engine->shutdown();
+    ipc_handlers_->abandon();
     handles_.clear();
     if (host_->is_running()) {
         // JS is still on the stack: the engine goes after it, and what JS makes meanwhile with it.

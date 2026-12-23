@@ -143,6 +143,7 @@ if get_option('tests')
     bridge_test_exe = executable(
         'bridge_test',
         'bridge/tests/bridge_test.cpp',
+        'bridge/tests/ipc_handlers_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [bridge_dep, engine_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,

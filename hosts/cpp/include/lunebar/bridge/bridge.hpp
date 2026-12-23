@@ -53,6 +53,7 @@ class DbusHandlers;
 class GeometryHandlers;
 class IconHandlers;
 class IoHandlers;
+class IpcHandlers;
 class ServiceHandlers;
 class TimeHandlers;
 class WidgetHandlers;
@@ -173,6 +174,8 @@ public:
     [[nodiscard]] core::AppIndex& apps() noexcept { return options_.apps; }
     [[nodiscard]] core::AppLauncher& launcher() noexcept { return options_.launcher; }
     [[nodiscard]] services::Registry& services() noexcept { return options_.services; }
+    /// The names and commands this runtime's JS answers to (`bar.ipc`).
+    [[nodiscard]] IpcHandlers& ipc() noexcept { return *ipc_handlers_; }
     [[nodiscard]] platform::dbus::Buses& buses() noexcept { return options_.buses; }
     [[nodiscard]] bool entry_keys() const noexcept { return options_.entry_keys; }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
@@ -228,6 +231,7 @@ private:
     std::unique_ptr<GeometryHandlers> geometry_handlers_;
     std::unique_ptr<IconHandlers> icon_handlers_;
     std::unique_ptr<IoHandlers> io_handlers_;
+    std::unique_ptr<IpcHandlers> ipc_handlers_;
     std::unique_ptr<ServiceHandlers> service_handlers_;
     std::unique_ptr<TimeHandlers> time_handlers_;
     std::unique_ptr<WidgetHandlers> widget_handlers_;

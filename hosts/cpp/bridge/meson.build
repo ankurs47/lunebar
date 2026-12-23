@@ -5,6 +5,7 @@ bridge_sources = files(
     'src/geometry_handlers.cpp',
     'src/icon_handlers.cpp',
     'src/io_handlers.cpp',
+    'src/ipc_handlers.cpp',
     'src/picture_loader.cpp',
     'src/process_stream.cpp',
     'src/registrar.cpp',
