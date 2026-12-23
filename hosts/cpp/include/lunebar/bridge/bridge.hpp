@@ -99,6 +99,9 @@ struct Options {
     /// The installed apps (one index for every runtime of the process) and what starts them.
     core::AppIndex& apps;
     core::AppLauncher& launcher;
+    /// Whether the compositor gives keys to a layer surface asked on demand (`caps.entry_keys`):
+    /// an `entry` in a dropdown then asks for them.
+    bool entry_keys = false;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -152,6 +155,7 @@ public:
     [[nodiscard]] core::SecretFiles& secret_files() noexcept { return options_.secret_files; }
     [[nodiscard]] core::AppIndex& apps() noexcept { return options_.apps; }
     [[nodiscard]] core::AppLauncher& launcher() noexcept { return options_.launcher; }
+    [[nodiscard]] bool entry_keys() const noexcept { return options_.entry_keys; }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
         return options_.info.config_dir;
     }

@@ -160,6 +160,7 @@ if get_option('tests')
         'ui/tests/bar_windows_test.cpp',
         'ui/tests/bars_test.cpp',
         'ui/tests/events_test.cpp',
+        'ui/tests/graph_test.cpp',
         'ui/tests/icons_test.cpp',
         'ui/tests/property_binder_test.cpp',
         'ui/tests/styles_test.cpp',

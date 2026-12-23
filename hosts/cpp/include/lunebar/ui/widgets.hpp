@@ -4,6 +4,7 @@
 
 #include <glibmm/refptr.h>
 #include <gtkmm/widget.h>
+#include <gtkmm/window.h>
 
 #include <cstdint>
 #include <functional>
@@ -16,7 +17,12 @@ namespace lunebar::ui {
 /// caller owns. Throws `HostError::invalid` for an unknown type and `HostError::failed` when GTK
 /// has no display or gtkmm was never set up (`Gtk::Application`'s startup does it, and so does
 /// `Gtk::init_gtkmm_internals()` after `gtk_init`).
-[[nodiscard]] Glib::RefPtr<Gtk::Widget> make_widget(std::string_view type);
+/// An `entry` made with `entry_keys` (the compositor gives keys to a layer surface asked on demand)
+/// asks for them while it shows in a dropdown.
+[[nodiscard]] Glib::RefPtr<Gtk::Widget> make_widget(std::string_view type, bool entry_keys = false);
+
+/// A layer-shell window's keyboard mode by name (`none`, `on_demand`, `exclusive`), for tests.
+[[nodiscard]] std::string_view keyboard_mode_name(Gtk::Window& window);
 
 /// Puts `child` right after `after` (first when null) in `parent`, whether or not it is a child
 /// yet: a box's or a flow box's children in order, an overlay's on top of its base. A popover goes

@@ -2,6 +2,8 @@
 
 #include "lunebar/contract/host_error.hpp"
 
+#include "graph.hpp"
+
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 
@@ -176,6 +178,24 @@ std::string_view fill_file(GValue* out, const Value& value) {
     return {};
 }
 
+// A graph's values: a list of numbers.
+std::string_view fill_samples(GValue* out, const Value& value) {
+    const auto* const items = value.as_array();
+    if (items == nullptr) {
+        return "a list of numbers";
+    }
+    Samples samples;
+    for (const auto& item : *items) {
+        const auto number = item.as_f64();
+        if (!number) {
+            return "a list of numbers";
+        }
+        samples.values.push_back(*number);
+    }
+    g_value_set_boxed(out, &samples);
+    return {};
+}
+
 std::string fill_widget(GValue* out, GType type, const Value& value,
                         const PropertyBinder::WidgetLookup& lookup) {
     if (value.is_null()) {
@@ -212,6 +232,9 @@ std::string fill(GValue* out, GType type, const Value& value,
     }
     if (g_type_is_a(type, GTK_TYPE_WIDGET)) {
         return fill_widget(out, type, value, lookup);
+    }
+    if (type == samples_type()) {
+        return std::string(fill_samples(out, value));
     }
     return std::format("a value of a type the bridge doesn't convert ({})", g_type_name(type));
 }
@@ -311,6 +334,16 @@ Value read_scalar(GType type, const GValue* held) {
     return {g_value_get_double(held)};
 }
 
+Value read_samples(const GValue* held) {
+    const auto* const samples = static_cast<const Samples*>(g_value_get_boxed(held));
+    contract::ValueArray numbers;
+    if (samples != nullptr) {
+        std::ranges::transform(samples->values, std::back_inserter(numbers),
+                               [](double number) { return Value(number); });
+    }
+    return Value::array(std::move(numbers));
+}
+
 Value read_value(GType type, const GValue* held, std::string_view name) {
     if (type == G_TYPE_STRING) {
         const auto* const text = g_value_get_string(held);
@@ -321,6 +354,9 @@ Value read_value(GType type, const GValue* held, std::string_view name) {
     }
     if (g_type_is_a(type, G_TYPE_FILE)) {
         return read_file(held);
+    }
+    if (type == samples_type()) {
+        return read_samples(held);
     }
     const bool scalar = type == G_TYPE_BOOLEAN || type == G_TYPE_INT || type == G_TYPE_UINT ||
                         type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE;
