@@ -152,14 +152,19 @@ struct Monitored {
         monitor->listen([this] { ++delivered; });
     }
 
-    // Waits for a reading the pool made, then delivers it: any other post (and a loaded runner
-    // being slow) is waited past, not taken for the reading.
+    // Waits for the next reading the pool made to be delivered: any other post (and a loaded
+    // runner being slow) is waited past, not taken for the reading. Counted, not compared with
+    // the count at the call: a fast pool's reading may be delivered inside the `advance` or
+    // `follow` that asked for it, before this is called.
     void deliver() {
-        const int before = delivered;
-        while (delivered == before) {
+        ++awaited_;
+        while (delivered < awaited_) {
             REQUIRE(scheduler.wait_and_drain(30s));
         }
     }
+
+private:
+    int awaited_ = 0;
 };
 
 } // namespace
