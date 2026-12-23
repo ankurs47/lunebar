@@ -227,6 +227,7 @@ if get_option('tests')
         'services/tests/brightness_service_test.cpp',
         'services/tests/caps_test.cpp',
         'services/tests/feeds_test.cpp',
+        'services/tests/network_manager_test.cpp',
         'services/tests/network_model_test.cpp',
         'services/tests/network_profiles_test.cpp',
         'services/tests/network_rates_test.cpp',

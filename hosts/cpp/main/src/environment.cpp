@@ -6,6 +6,7 @@
 #include "lunebar/services/audio/service.hpp"
 #include "lunebar/services/battery/service.hpp"
 #include "lunebar/services/brightness/service.hpp"
+#include "lunebar/services/network/service.hpp"
 #include "lunebar/services/power/service.hpp"
 #include "lunebar/services/sensors/service.hpp"
 #include "lunebar/services/system/service.hpp"
@@ -76,6 +77,7 @@ Environment::Environment(const Settings& settings)
     services_.add(services::battery::spec(scheduler_));
     services_.add(services::audio::spec(scheduler_));
     services_.add(services::brightness::spec(scheduler_, processes_));
+    services_.add(services::network::spec(scheduler_, pool_));
     services_.add(services::power::spec(scheduler_));
     services_.add(services::sensors::spec(scheduler_, pool_));
     services_.add(services::system::spec(scheduler_, pool_));
