@@ -65,7 +65,7 @@ Refusal apply(Snapshot& snapshot, const Request& request) {
 }
 
 Write refused(std::string reason) {
-    throw core::Error::failed(std::move(reason));
+    throw core::Error::failed(reason);
     co_return;
 }
 

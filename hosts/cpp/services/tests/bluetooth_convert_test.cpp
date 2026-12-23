@@ -13,7 +13,7 @@ Json adapter(bool powered) {
     return {{std::string(kAdapterInterface), {{"Powered", powered}, {"Discovering", false}}}};
 }
 
-Json device(const std::string& adapter_path, const std::string& address, Json extra) {
+Json device(const std::string& adapter_path, const std::string& address, const Json& extra) {
     Json properties = {{"Address", address}, {"Adapter", adapter_path}};
     properties.update(extra);
     return {{std::string(kDeviceInterface), properties}};
@@ -60,6 +60,7 @@ TEST_CASE("unnamed scan results are left out and the rest ordered", "[services][
                                        {{"Alias", "Pods"}, {"Connected", true}, {"Paired", true}});
     const auto found = snapshot_of(tree, {"00:00:00:00:00:05"});
     std::vector<std::string> names;
+    names.reserve(found.devices.size());
     for (const auto& each : found.devices) {
         names.push_back(each.name);
     }

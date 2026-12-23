@@ -35,7 +35,7 @@ bool of_adapter(const Json& device, std::string_view adapter) {
 std::optional<Device> device_of(const Json& object,
                                 const std::set<std::string, std::less<>>& busy) {
     const auto* const properties = interface_of(object, kDeviceInterface);
-    const auto id = properties ? text(*properties, "Address") : std::nullopt;
+    const auto id = properties != nullptr ? text(*properties, "Address") : std::nullopt;
     if (!id) {
         return std::nullopt;
     }
@@ -77,7 +77,7 @@ auto order(const Device& device) {
 std::optional<std::string> adapter_path(const Json& tree) {
     std::optional<std::string> first;
     for (const auto& [path, object] : tree.items()) {
-        if (interface_of(object, kAdapterInterface) && (!first || path < *first)) {
+        if (interface_of(object, kAdapterInterface) != nullptr && (!first || path < *first)) {
             first = path;
         }
     }
@@ -96,7 +96,7 @@ Snapshot snapshot_of(const Json& tree, const std::set<std::string, std::less<>>&
     snapshot.discovering = flag(properties, "Discovering");
     for (const auto& [path, object] : tree.items()) {
         const auto* const device = interface_of(object, kDeviceInterface);
-        if (device && of_adapter(*device, *adapter)) {
+        if (device != nullptr && of_adapter(*device, *adapter)) {
             if (auto found = device_of(object, busy)) {
                 snapshot.devices.push_back(std::move(*found));
             }
@@ -113,7 +113,8 @@ std::optional<std::string> device_path(const Json& tree, std::string_view addres
     }
     for (const auto& [path, object] : tree.items()) {
         const auto* const device = interface_of(object, kDeviceInterface);
-        if (device && of_adapter(*device, *adapter) && text(*device, "Address") == address) {
+        if (device != nullptr && of_adapter(*device, *adapter) &&
+            text(*device, "Address") == address) {
             return path;
         }
     }
