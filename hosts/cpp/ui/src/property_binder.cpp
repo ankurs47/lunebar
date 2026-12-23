@@ -18,6 +18,8 @@ using contract::Value;
 
 namespace {
 
+// Its own: `ui` comes after `platform` in the layers but does not depend on it, and this binder
+// works on bare GObjects by name.
 struct Unref {
     void operator()(void* object) const noexcept { g_object_unref(object); }
 };

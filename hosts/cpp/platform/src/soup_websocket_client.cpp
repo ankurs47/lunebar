@@ -3,8 +3,8 @@
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/text.hpp"
+#include "lunebar/platform/glib_owned.hpp"
 
-#include "glib_owned.hpp"
 #include "soup_message.hpp"
 
 #include <giomm/cancellable.h>

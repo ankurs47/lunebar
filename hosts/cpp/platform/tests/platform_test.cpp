@@ -5,6 +5,7 @@
 #include "lunebar/platform/gio_file_watcher.hpp"
 #include "lunebar/platform/gio_process_executor.hpp"
 #include "lunebar/platform/gio_socket_connector.hpp"
+#include "lunebar/platform/glib_owned.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
 #include "lunebar/platform/posix_secret_files.hpp"
@@ -962,8 +963,11 @@ public:
         soup_server_add_handler(server_, "/stall", &LocalServer::stall, nullptr, nullptr);
         soup_server_add_websocket_handler(server_, "/ws", nullptr, nullptr, &LocalServer::socket,
                                           this, nullptr);
-        GError* error = nullptr;
-        REQUIRE(soup_server_listen_local(server_, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, &error));
+        platform::OwnedError error;
+        const bool listening = soup_server_listen_local(server_, 0, SOUP_SERVER_LISTEN_IPV4_ONLY,
+                                                        std::out_ptr(error)) != FALSE;
+        INFO((error ? error->message : "no error"));
+        REQUIRE(listening);
         GSList* uris = soup_server_get_uris(server_);
         port_ = static_cast<guint>(g_uri_get_port(static_cast<GUri*>(uris->data)));
         g_slist_free_full(uris, reinterpret_cast<GDestroyNotify>(g_uri_unref));

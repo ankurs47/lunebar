@@ -42,8 +42,7 @@ void collect(const fs::path& root, std::string_view prefix,
     for (const auto& entry : fs::recursive_directory_iterator(root)) {
         const auto extension = entry.path().extension().string();
         if (!entry.is_regular_file() || extension.empty() ||
-            std::ranges::find(extensions, std::string_view(extension).substr(1)) ==
-                extensions.end()) {
+            !std::ranges::contains(extensions, std::string_view(extension).substr(1))) {
             continue;
         }
         const auto relative = fs::relative(entry.path(), root).generic_string();

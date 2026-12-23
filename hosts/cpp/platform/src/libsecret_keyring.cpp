@@ -2,8 +2,7 @@
 
 #include "lunebar/core/error.hpp"
 #include "lunebar/platform/gio_call.hpp"
-
-#include "glib_owned.hpp"
+#include "lunebar/platform/glib_owned.hpp"
 
 #include <giomm/asyncresult.h>
 #include <glibmm/error.h>

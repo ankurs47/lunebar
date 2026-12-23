@@ -169,7 +169,9 @@ void Styles::report_errors() {
     }
     if (errors != reported_) {
         reported_ = errors;
-        on_errors_(errors);
+        if (on_errors_) {
+            on_errors_(errors);
+        }
     }
 }
 
