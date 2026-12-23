@@ -121,6 +121,8 @@ TEST_CASE("a message with the wrong words is a usage error", "[main][msg]") {
     CHECK_FALSE(parse({"msg", "reload", "now"}));
     CHECK_FALSE(parse({"msg", "nope"}));
     CHECK_FALSE(parse({"msg", "bar"}));
+    CHECK_FALSE(parse({"msg", "bar", "bogus"}));
+    CHECK(parse({"msg", "bar", "toggle"}));
 }
 
 TEST_CASE("another command is no message", "[main][msg]") {

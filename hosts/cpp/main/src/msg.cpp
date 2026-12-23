@@ -43,6 +43,15 @@ void MsgCli::add(const char* name, const char* description, std::size_t min_word
         }
     }
     const std::string verb = name;
+    if (verb == "bar") {
+        // Not sent: a word that is no action is a mistake with no bar running, too.
+        sub->final_callback([this] {
+            const auto& action = words_.positional.front();
+            if (action != "show" && action != "hide" && action != "toggle") {
+                throw CLI::ValidationError("ACTION", "'" + action + "' isn't show, hide or toggle");
+            }
+        });
+    }
     if (verb == "open" || verb == "close" || verb == "toggle" || verb == "bar") {
         sub->add_option("--output", words_.output, "Only on this output (a connector name)");
     }
