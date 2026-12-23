@@ -6,11 +6,16 @@
 
 namespace lunebar::platform::dbus {
 
+// A lazy coroutine keeps `this` and what it is given by reference, so `connect` hands it a copy.
 core::Task<Connection> Bus::connect(core::Scheduler& scheduler, std::stop_token stop) const {
-    if (const auto* const given = std::get_if<Connection>(&where_)) {
+    return connect_to(*this, scheduler, std::move(stop));
+}
+
+core::Task<Connection> Bus::connect_to(Bus bus, core::Scheduler& scheduler, std::stop_token stop) {
+    if (const auto* const given = std::get_if<Connection>(&bus.where_)) {
         co_return *given;
     }
-    const auto type = std::get<Gio::DBus::BusType>(where_);
+    const auto type = std::get<Gio::DBus::BusType>(bus.where_);
     try {
         co_return co_await gio_call(
             scheduler, kTimeout, std::move(stop),
@@ -22,7 +27,7 @@ core::Task<Connection> Bus::connect(core::Scheduler& scheduler, std::stop_token 
             });
     } catch (const core::Error& error) {
         if (error.kind() == core::ErrorKind::TimedOut) {
-            throw core::Error::timed_out(std::format("no answer from the {} bus", describe()));
+            throw core::Error::timed_out(std::format("no answer from the {} bus", bus.describe()));
         }
         throw;
     }

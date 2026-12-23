@@ -36,7 +36,13 @@ core::Task<void> watch_when_connected(std::stop_token stop, std::weak_ptr<NameWa
             co_return;
         }
         core::log_debug("dbus", "no {} bus to watch {} on: {}", bus.describe(), name, error.what());
-        report(std::nullopt);
+        // Not from here: the report may drop the watch, and with it the scope this runs in. Posted,
+        // it is dropped too if the watch is gone by then.
+        scheduler->post([weak, report = std::move(report)] {
+            if (weak.lock()) {
+                report(std::nullopt);
+            }
+        });
         co_return;
     }
     if (const auto watching = weak.lock()) {

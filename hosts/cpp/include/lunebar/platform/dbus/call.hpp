@@ -10,15 +10,15 @@
 #include <chrono>
 #include <stop_token>
 #include <string>
-#include <string_view>
 
 namespace lunebar::platform::dbus {
 
 /// Where a call or a proxy goes.
 struct Object {
-    std::string_view name;
-    std::string_view path;
-    std::string_view iface;
+    // Owned: the calls are lazy coroutines that outlive the caller's temporaries.
+    std::string name;
+    std::string path;
+    std::string iface;
 };
 
 using Proxy = Glib::RefPtr<Gio::DBus::Proxy>;

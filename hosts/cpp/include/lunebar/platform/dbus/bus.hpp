@@ -35,6 +35,9 @@ public:
     [[nodiscard]] std::string_view describe() const;
 
 private:
+    [[nodiscard]] static core::Task<Connection> connect_to(Bus bus, core::Scheduler& scheduler,
+                                                           std::stop_token stop);
+
     explicit Bus(Gio::DBus::BusType type) : where_(type) {}
     explicit Bus(Connection connection) : where_(std::move(connection)) {}
 
