@@ -117,9 +117,6 @@ struct Options {
     services::Registry& services;
     /// The buses `dbus_*` may name.
     platform::dbus::Buses& buses;
-    /// Whether the compositor gives keys to a layer surface asked on demand (`caps.entry_keys`):
-    /// an `entry` in a dropdown then asks for them.
-    bool entry_keys = false;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -177,7 +174,11 @@ public:
     /// The names and commands this runtime's JS answers to (`bar.ipc`).
     [[nodiscard]] IpcHandlers& ipc() noexcept { return *ipc_handlers_; }
     [[nodiscard]] platform::dbus::Buses& buses() noexcept { return options_.buses; }
-    [[nodiscard]] bool entry_keys() const noexcept { return options_.entry_keys; }
+    /// Whether the compositor gives keys to a layer surface asked on demand (`caps.entry_keys`):
+    /// an `entry` in a dropdown then asks for them.
+    [[nodiscard]] bool entry_keys() const noexcept {
+        return options_.services.caps().has(services::Cap::EntryKeys);
+    }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
         return options_.info.config_dir;
     }

@@ -123,7 +123,7 @@ std::unique_ptr<contract::Resource> IpcHandlers::ipc_on(std::string name, EventE
             "bar.ipc.on: '{}' isn't a name: use letters, digits and _ (snake_case)", name));
     }
     if (state_->handlers.contains(name)) {
-        throw HostError::invalid(std::format("bar.ipc.on: '{}' already has a handler", name));
+        throw HostError::usage(std::format("bar.ipc.on: '{}' already has a handler", name));
     }
     state_->handlers.emplace(name, std::make_shared<EventEmitter>(std::move(events)));
     return std::make_unique<Registration>(state_, Kind::Handler, std::move(name));
@@ -132,7 +132,7 @@ std::unique_ptr<contract::Resource> IpcHandlers::ipc_on(std::string name, EventE
 std::unique_ptr<contract::Resource> IpcHandlers::ipc_command(std::string command,
                                                              EventEmitter events) {
     if (state_->commands.contains(command)) {
-        throw HostError::invalid(std::format("bar.ipc.on: '{}' already has a handler", command));
+        throw HostError::usage(std::format("bar.ipc.on: '{}' already has a handler", command));
     }
     state_->commands.emplace(command, std::make_shared<EventEmitter>(std::move(events)));
     return std::make_unique<Registration>(state_, Kind::Command, std::move(command));

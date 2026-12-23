@@ -69,11 +69,9 @@ public:
     [[nodiscard]] static std::span<const contract::EmbeddedFile> embedded() noexcept;
 
     /// What a runtime starts with: these platform pieces and `facts`. `register_functions` adds
-    /// the embedder's host functions; `on_exit` is what `host.exit` calls. `entry_keys` is the
-    /// compositor's `caps.entry_keys`.
+    /// the embedder's host functions; `on_exit` is what `host.exit` calls.
     [[nodiscard]] bridge::Options
-    bridge_options(const ProcessFacts& facts, bool entry_keys,
-                   std::move_only_function<void(int)> on_exit,
+    bridge_options(const ProcessFacts& facts, std::move_only_function<void(int)> on_exit,
                    std::move_only_function<void(bridge::Registrar&)> register_functions,
                    std::ostream& out, std::ostream& err);
 

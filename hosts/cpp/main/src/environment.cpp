@@ -111,8 +111,7 @@ std::span<const contract::EmbeddedFile> Environment::embedded() noexcept {
 }
 
 bridge::Options
-Environment::bridge_options(const ProcessFacts& facts, bool entry_keys,
-                            std::move_only_function<void(int)> on_exit,
+Environment::bridge_options(const ProcessFacts& facts, std::move_only_function<void(int)> on_exit,
                             std::move_only_function<void(bridge::Registrar&)> register_functions,
                             std::ostream& out, std::ostream& err) {
     return {
@@ -129,7 +128,6 @@ Environment::bridge_options(const ProcessFacts& facts, bool entry_keys,
         .launcher = launcher_,
         .services = services_,
         .buses = buses_,
-        .entry_keys = entry_keys,
         .info = runtime_info(facts, user_gtk_theme_),
         .files = builtins::embedded_files(),
         .make_engine = [](contract::EngineHost& host) { return engine::make_quickjs_engine(host); },

@@ -277,11 +277,11 @@ TEST_CASE("widget events are delivered, a freed connection is silent, and method
         R"({"handlers":4,"widgets":4})",
         R"({"column":1,"row":2,"width":1})",
         R"({"column":3,"row":0,"width":2})",
-        "TypeError: clicked: not a button",
-        "TypeError: no event 'wiggle'",
-        "TypeError: can't emit 'wiggle'",
-        "TypeError: argument 3: expected a number, got a string",
-        "TypeError: GtkLabel has no method 'attach'",
+        "TypeError: connect: clicked: not a button",
+        "TypeError: connect: no event 'wiggle'",
+        "TypeError: emit: can't emit 'wiggle'",
+        "TypeError: emit: argument 3: expected a number, got a string",
+        "TypeError: invoke: GtkLabel has no method 'attach'",
     };
     CHECK(f.records == expected);
     // The script leaves its handlers and widgets live; shutting down must release every one,
@@ -349,8 +349,8 @@ TEST_CASE("a bad or missing picture file is a TypeError or an empty picture", "[
     f.import_ok("lunebar:/t/picture_bad.js");
     f.settle();
     CHECK(f.records ==
-          std::vector<std::string>{"TypeError: GtkPicture.file: expected a path or URI",
-                                   "TypeError: GtkPicture.file can't hold a NUL character"});
+          std::vector<std::string>{"TypeError: set: GtkPicture.file: expected a path or URI",
+                                   "TypeError: set: GtkPicture.file can't hold a NUL character"});
     CHECK(f.picture_width() == 0);
 }
 
@@ -381,14 +381,15 @@ TEST_CASE("show_icon shows a theme icon, a glyph, or nothing", "[ui][icons]") {
 TEST_CASE("a bad show_icon is a TypeError", "[ui][icons]") {
     Fixture f;
     f.import_ok("lunebar:/t/icon_bad.js");
-    CHECK(f.records == std::vector<std::string>{
-                           "TypeError: argument 3: expected a string, got a number",
-                           "TypeError: argument 3: expected a whole number, got a string",
-                           "TypeError: not a codepoint",
-                           "TypeError: no kind 'wiggle'",
-                           "TypeError: GtkLabel isn't an image",
-                           "TypeError: no widget 99",
-                       });
+    CHECK(f.records ==
+          std::vector<std::string>{
+              "TypeError: show_icon: argument 3: expected a string, got a number",
+              "TypeError: show_icon: argument 3: expected a whole number, got a string",
+              "TypeError: show_icon: not a codepoint",
+              "TypeError: show_icon: no kind 'wiggle'",
+              "TypeError: show_icon: GtkLabel isn't an image",
+              "TypeError: show_icon: no widget 99",
+          });
 }
 
 TEST_CASE("an app's icon is generic until the apps are read, then the entry's", "[ui][icons]") {
@@ -432,10 +433,10 @@ TEST_CASE("a bad widget call is a TypeError, and a freed widget is ignored", "[u
     Fixture f;
     f.import_ok("lunebar:/t/errors.js");
     REQUIRE(f.records.size() == 9);
-    CHECK(f.records[0] == "TypeError: no widget type 'nope'");
-    CHECK(f.records[1] == "TypeError: GtkLabel.wrap: expected true or false, got a string");
-    CHECK(f.records[2] == "TypeError: no widget 99");
-    CHECK(f.records[3] == "TypeError: children don't go in a GtkLabel");
+    CHECK(f.records[0] == "TypeError: widget: no widget type 'nope'");
+    CHECK(f.records[1] == "TypeError: set: GtkLabel.wrap: expected true or false, got a string");
+    CHECK(f.records[2] == "TypeError: set: no widget 99");
+    CHECK(f.records[3] == "TypeError: place: children don't go in a GtkLabel");
     // An `after` that is not in the box, or is the child itself, or was freed, throws before the
     // child moves.
     CHECK(f.records[4] == "TypeError: place: `after` is not a child of the container");

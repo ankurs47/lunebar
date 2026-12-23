@@ -59,7 +59,7 @@ int run_module(const Module& module, const std::optional<std::string>& user_gtk_
     auto loop = Glib::MainLoop::create();
     std::optional<int> status;
     auto options = environment.bridge_options(
-        module.facts, /*entry_keys=*/false,
+        module.facts,
         // The first status counts: a module that skips (77) and then stops by throwing stays
         // skipped.
         [&status, loop](int code) {

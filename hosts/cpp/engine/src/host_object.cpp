@@ -44,13 +44,23 @@ JSValue invoke(JSContext* ctx, HostBinding& binding, int argc, JSValueConst* arg
     return to_js(ctx, result).release();
 }
 
+// A wrong argument names the function it was passed to; other errors say what failed themselves.
+HostError in_function(const HostError& error, const std::string& function) {
+    const auto prefix = function + ": ";
+    if (error.kind() != contract::HostErrorKind::Invalid ||
+        std::string_view(error.what()).starts_with(prefix)) {
+        return error;
+    }
+    return HostError::invalid(prefix + error.what(), error.reason());
+}
+
 JSValue call_host_function(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
                            int /*unused*/, void* opaque) noexcept {
     auto& binding = *static_cast<HostBinding*>(opaque);
     try {
         return invoke(ctx, binding, argc, argv);
     } catch (const HostError& error) {
-        return throw_host_error(ctx, error);
+        return throw_host_error(ctx, in_function(error, binding.name));
     } catch (const core::Error& error) {
         return throw_host_error(ctx, HostError::from_core(error));
     } catch (const std::exception& error) {

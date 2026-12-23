@@ -85,8 +85,7 @@ template <typename T> [[nodiscard]] Value to_value(const std::vector<T>& items) 
     if (auto n = v.as_u32()) {
         return *n;
     }
-    fail_host(HostErrorKind::Invalid, "{}: expected a non-negative 32-bit integer, got {}", ctx,
-              v.kind());
+    fail_host(HostErrorKind::Invalid, "{}: expected a whole number, got {}", ctx, v.kind());
 }
 
 [[nodiscard]] inline std::int64_t from_value(const Value& v, std::type_identity<std::int64_t>,
@@ -94,7 +93,7 @@ template <typename T> [[nodiscard]] Value to_value(const std::vector<T>& items) 
     if (auto n = v.as_i64()) {
         return *n;
     }
-    fail_host(HostErrorKind::Invalid, "{}: expected an integer, got {}", ctx, v.kind());
+    fail_host(HostErrorKind::Invalid, "{}: expected a whole number, got {}", ctx, v.kind());
 }
 
 [[nodiscard]] inline double from_value(const Value& v, std::type_identity<double>,

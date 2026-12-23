@@ -27,7 +27,7 @@ public:
                                                 contract::bindings::EventEmitter events) override;
     std::unique_ptr<contract::Resource> idle(std::string priority,
                                              contract::bindings::EventEmitter events) override;
-    /// Never fires until the system bus is built (Stage B step 5, logind's `PrepareForSleep`).
+    /// Fires `resumed` when logind says the machine woke from suspend.
     std::unique_ptr<contract::Resource> resumes(contract::bindings::EventEmitter events) override;
 
 private:

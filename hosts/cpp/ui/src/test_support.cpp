@@ -92,7 +92,11 @@ Value icon_shown(Gtk::Image& image) {
     case Gtk::Image::Type::PAINTABLE:
         kind = "glyph";
         if (const auto paintable = image.get_paintable()) {
-            value = Value(std::string(G_OBJECT_TYPE_NAME(paintable->gobj())));
+            // glibmm names the type of a class made in C++ `gtkmm__CustomObject_<name>`.
+            constexpr std::string_view made_here = "gtkmm__CustomObject_";
+            std::string_view name = G_OBJECT_TYPE_NAME(paintable->gobj());
+            name.remove_prefix(name.starts_with(made_here) ? made_here.size() : 0);
+            value = Value(std::string(name));
         }
         break;
     default:

@@ -152,10 +152,9 @@ private:
     make_bridge(std::move_only_function<void(bridge::Registrar&)> app_functions) {
         const ProcessFacts facts{
             .config_dir = settings_.config_dir, .test_file = std::nullopt, .display = true};
-        const bool entry_keys = environment_.compositor().caps().has(services::Cap::EntryKeys);
         return bridge::Bridge::start(environment_.bridge_options(
-            facts, entry_keys, [this](int /*status*/) { gtk_app_->quit(); },
-            std::move(app_functions), std::cout, std::cerr));
+            facts, [this](int /*status*/) { gtk_app_->quit(); }, std::move(app_functions),
+            std::cout, std::cerr));
     }
 
     CommandFacts command_facts() {

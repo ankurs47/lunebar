@@ -250,7 +250,7 @@ TEST_CASE("host errors reach JS as errors of the right name", "[engine]") {
     Fixture f;
     f.import_ok("lunebar:/t/errors.js");
     REQUIRE(f.records == std::vector<std::string>{
-                             "TypeError|bad input|true", "TypeError|misused|true",
+                             "TypeError|fail_invalid: bad input|true", "TypeError|misused|true",
                              "Error|broke|false", "AbortError|cancelled|false",
                              "Error|too slow|false",
                              "TypeError|need_string: argument 1: expected a string, got null"});

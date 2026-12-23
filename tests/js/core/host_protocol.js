@@ -80,7 +80,7 @@ test('generic fake service hooks reject unknown service names', () => {
     assert_eq(thrown(() => host.service_requests('nope')) instanceof TypeError, true);
     assert_eq(thrown(() => host.service_following('nope')) instanceof TypeError, true);
     assert_eq(
-        thrown(() => host.fake_service('audio', {}, { on_follow: true })) instanceof TypeError,
+        thrown(() => host.fake_service('battery', {}, { on_follow: true })) instanceof TypeError,
         true,
     );
 });

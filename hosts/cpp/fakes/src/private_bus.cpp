@@ -25,6 +25,10 @@ constexpr auto kXml = R"(<node>
     </method>
     <method name="Emit"><arg type="s" direction="in"/></method>
     <method name="Fail"/>
+    <method name="GetServerInformation">
+      <arg type="s" direction="out"/><arg type="s" direction="out"/>
+      <arg type="s" direction="out"/><arg type="s" direction="out"/>
+    </method>
     <signal name="Ping"><arg type="s"/></signal>
     <property name="Count" type="u" access="readwrite"/>
     <property name="Name" type="s" access="read"/>
@@ -50,10 +54,19 @@ void announce_count(const platform::dbus::Connection& connection, std::uint32_t 
     connection->emit_signal(kPath, kProperties, "PropertiesChanged", {}, params);
 }
 
-void answer(const platform::dbus::Connection& connection, const Glib::ustring& method,
-            const Glib::VariantContainerBase& params,
+// What a notification daemon answers: its name, vendor, version and protocol version.
+Glib::VariantContainerBase server_information(const std::string& name) {
+    const auto text = [](const char* value) { return Glib::Variant<Glib::ustring>::create(value); };
+    return Glib::VariantContainerBase::create_tuple(
+        {Glib::Variant<Glib::ustring>::create(name), text("lunebar"), text("0"), text("1.2")});
+}
+
+void answer(const platform::dbus::Connection& connection, const std::string& server,
+            const Glib::ustring& method, const Glib::VariantContainerBase& params,
             const Glib::RefPtr<Gio::DBus::MethodInvocation>& invocation) {
-    if (method == "Add") {
+    if (method == "GetServerInformation") {
+        invocation->return_value(server_information(server));
+    } else if (method == "Add") {
         Glib::Variant<std::int32_t> a;
         Glib::Variant<std::int32_t> b;
         params.get_child(a, 0);
@@ -124,11 +137,11 @@ FakeService::FakeService(platform::dbus::Connection connection)
     const auto conn = connection_;
     // The registration points into the vtable, so it lives as long as the registration does.
     vtable_ = std::make_unique<Gio::DBus::InterfaceVTable>(
-        [conn](const platform::dbus::Connection&, const Glib::ustring&, const Glib::ustring&,
-               const Glib::ustring&, const Glib::ustring& method,
-               const Glib::VariantContainerBase& params,
-               const Glib::RefPtr<Gio::DBus::MethodInvocation>& invocation) {
-            answer(conn, method, params, invocation);
+        [conn, server](const platform::dbus::Connection&, const Glib::ustring&,
+                       const Glib::ustring&, const Glib::ustring&, const Glib::ustring& method,
+                       const Glib::VariantContainerBase& params,
+                       const Glib::RefPtr<Gio::DBus::MethodInvocation>& invocation) {
+            answer(conn, *server, method, params, invocation);
         },
         [count, server](Glib::VariantBase& property, const platform::dbus::Connection&,
                         const Glib::ustring&, const Glib::ustring&, const Glib::ustring&,
