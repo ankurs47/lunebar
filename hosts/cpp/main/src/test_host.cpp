@@ -3,6 +3,8 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/test_support.hpp"
 
+#include "system_fake.hpp"
+
 #include <gdkmm/display.h>
 #include <gtkmm/image.h>
 #include <gtkmm/picture.h>
@@ -63,6 +65,7 @@ core::AppEntry app_entry(const Value& value) {
 TestHost::TestHost(bridge::Bridge& bridge, core::FileWatcher& watcher,
                    std::span<const contract::EmbeddedFile> embedded)
     : bridge_(bridge), watcher_(watcher), embedded_(embedded) {
+    fakes_.add("system", std::make_unique<SystemFake>(bridge.services()));
 }
 
 TestHost::~TestHost() {

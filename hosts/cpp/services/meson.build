@@ -5,11 +5,18 @@ services_sources = files(
     'src/published.cpp',
     'src/registry.cpp',
     'src/service.cpp',
+    'src/system/disks.cpp',
+    'src/system/monitor.cpp',
+    'src/system/proc.cpp',
+    'src/system/processes.cpp',
+    'src/system/reading.cpp',
+    'src/system/service.cpp',
 )
 
 # `services` is what the built-in services share: the values each publishes to the runtimes
 # subscribed to it, its feeds, the registry that makes one on first access, and the capability set.
-# The services themselves sit on it, and on `platform`.
+# The services themselves sit on it (those that read files and sockets, like `system`, need only
+# `core`; those that talk to D-Bus or Wayland use `platform` too).
 services_lib = static_library(
     'lunebar_services',
     services_sources,

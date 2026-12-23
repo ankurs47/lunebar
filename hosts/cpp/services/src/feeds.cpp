@@ -12,6 +12,17 @@ std::shared_ptr<Feeds> Feeds::make(core::Scheduler& scheduler,
     return std::shared_ptr<Feeds>(new Feeds(scheduler, names));
 }
 
+std::shared_ptr<Feeds> Feeds::for_table(core::Scheduler& scheduler,
+                                        const contract::services::ServiceTable& table) {
+    std::vector<std::string_view> names;
+    for (const auto& field : table.fields) {
+        if (!field.feed.empty() && !std::ranges::contains(names, field.feed)) {
+            names.push_back(field.feed);
+        }
+    }
+    return make(scheduler, names);
+}
+
 Feeds::Feeds(core::Scheduler& scheduler, const std::vector<std::string_view>& names)
     : scheduler_(scheduler) {
     feeds_.reserve(names.size());
