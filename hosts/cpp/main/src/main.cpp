@@ -1,9 +1,10 @@
 // The command line entry point: strips `GTK_THEME` before any thread starts, then runs the
-// command. Only `--test` is here so far (`docs/design/architecture.md`, "Tests per layer").
+// command. `--test` and `msg` are here so far (`docs/design/architecture.md`, "Tests per layer").
 #include "lunebar/platform/log_sink.hpp"
 #include "lunebar/ui/icons.hpp"
 
 #include "environment.hpp"
+#include "msg.hpp"
 #include "test_host.hpp"
 
 #include <glibmm/main.h>
@@ -114,7 +115,17 @@ int run(int argc, char** argv) {
     std::filesystem::path test_file;
     cli.add_option("--test", test_file, "Run a JS test module and exit with its status")
         ->check(CLI::ExistingFile);
-    CLI11_PARSE(cli, argc, argv);
+    lunebar::app::MsgCli msg(cli);
+    try {
+        cli.parse(argc, argv);
+    } catch (const CLI::ParseError& error) {
+        return cli.exit(error) == 0 ? 0 : lunebar::app::kUsageStatus;
+    }
+    if (const auto command = msg.command()) {
+        return lunebar::app::send_msg(
+            *command, lunebar::app::ipc::Paths::resolve(lunebar::core::process_environment()),
+            std::cout, std::cerr);
+    }
     if (!test_file.empty()) {
         return lunebar::app::run_test(test_file, std::move(user_gtk_theme));
     }
