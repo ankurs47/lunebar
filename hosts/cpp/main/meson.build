@@ -18,6 +18,7 @@ main_sources = files(
     'src/msg.cpp',
     'src/network_fake.cpp',
     'src/power_fake.cpp',
+    'src/init.cpp',
     'src/secret.cpp',
     'src/sensors_fake.cpp',
     'src/service_fakes.cpp',
