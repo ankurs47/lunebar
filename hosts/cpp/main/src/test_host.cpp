@@ -71,7 +71,7 @@ TestHost::TestHost(bridge::Bridge& bridge, core::FileWatcher& watcher,
     : bridge_(bridge), watcher_(watcher), embedded_(embedded) {
     fakes_.add("battery", std::make_unique<BatteryFake>(bridge.services()));
     fakes_.add("brightness", std::make_unique<BrightnessFake>(bridge.services()));
-    fakes_.add("power",std::make_unique<PowerFake>(bridge.services()));
+    fakes_.add("power", std::make_unique<PowerFake>(bridge.services()));
     fakes_.add("sensors", std::make_unique<SensorsFake>(bridge.services()));
     fakes_.add("system", std::make_unique<SystemFake>(bridge.services()));
 }
