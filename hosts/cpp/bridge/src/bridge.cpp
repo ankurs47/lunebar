@@ -124,7 +124,7 @@ void Bridge::retire(contract::HandleId id) {
 
 void Bridge::report(contract::HandleId id, contract::CallbackId callback, std::string_view kind,
                     contract::Value payload) {
-    if (kind == "ended") {
+    if (ends_subscription(kind)) {
         retire(id);
     }
     deliver({callback, std::string(kind), std::move(payload)});

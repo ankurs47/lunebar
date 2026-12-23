@@ -3,6 +3,7 @@
 #include "lunebar/platform/gio_call.hpp"
 #include "lunebar/platform/gio_file_watcher.hpp"
 #include "lunebar/platform/gio_process_executor.hpp"
+#include "lunebar/platform/gio_socket_connector.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
 
@@ -13,6 +14,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -22,6 +24,8 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -694,4 +698,138 @@ TEST_CASE("a file watch handler can free its own watch", "[platform][files]") {
     CHECK(changes == 1);
     CHECK(watch == nullptr);
     std::filesystem::remove_all(dir);
+}
+
+namespace {
+
+/// A listening Unix socket in a directory of its own.
+struct Listener {
+    Listener() : dir(std::filesystem::temp_directory_path() / "lunebar-socket-test") {
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+        path = (dir / "s.sock").string();
+        fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+        sockaddr_un address{};
+        address.sun_family = AF_UNIX;
+        path.copy(static_cast<char*>(address.sun_path), sizeof(address.sun_path) - 1);
+        REQUIRE(::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0);
+        REQUIRE(::listen(fd, 1) == 0);
+    }
+    ~Listener() {
+        ::close(fd);
+        std::filesystem::remove_all(dir);
+    }
+    Listener(const Listener&) = delete;
+    Listener& operator=(const Listener&) = delete;
+
+    std::filesystem::path dir;
+    std::string path;
+    int fd = -1;
+};
+
+} // namespace
+
+TEST_CASE("a socket connects, reads what the peer sends, and ends when it closes",
+          "[platform][socket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioSocketConnector connector(sched);
+    Listener listener;
+
+    std::optional<std::optional<std::string>> ready;
+    std::string received;
+    std::optional<std::optional<std::string>> ended;
+    const auto connection = connector.connect(
+        listener.path,
+        {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
+         .on_data = [&received](std::string_view chunk) { received += chunk; },
+         .on_end = [&ended](std::optional<std::string> e) { ended = std::move(e); }});
+    REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
+    CHECK_FALSE(ready->has_value());
+
+    const int peer = ::accept(listener.fd, nullptr, nullptr);
+    REQUIRE(peer >= 0);
+    REQUIRE(::write(peer, "hello\nwor", 9) == 9);
+    REQUIRE(loop.pump([&received] { return received.size() == 9; }));
+    CHECK(received == "hello\nwor");
+    CHECK_FALSE(ended);
+    ::close(peer);
+    REQUIRE(loop.pump([&ended] { return ended.has_value(); }));
+    CHECK_FALSE(ended->has_value());
+}
+
+TEST_CASE("a socket sends what is written, in order, even before it is connected",
+          "[platform][socket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioSocketConnector connector(sched);
+    Listener listener;
+
+    std::optional<std::optional<std::string>> ready;
+    auto connection = connector.connect(
+        listener.path,
+        {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
+         .on_data = [](std::string_view) {},
+         .on_end = [](std::optional<std::string>) {}});
+    connection->write("ping\n"); // waits for the connection
+    REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
+    connection->write("pong\n");
+
+    const int peer = ::accept(listener.fd, nullptr, nullptr);
+    REQUIRE(peer >= 0);
+    std::string got;
+    REQUIRE(loop.pump([&] {
+        std::array<char, 64> buffer{};
+        const auto count = ::recv(peer, buffer.data(), buffer.size(), MSG_DONTWAIT);
+        if (count > 0) {
+            got.append(buffer.data(), static_cast<std::size_t>(count));
+        }
+        return got.size() >= 10;
+    }));
+    CHECK(got == "ping\npong\n");
+    ::close(peer);
+    // The cancelled read finishes on the loop; stopping before that leaks it.
+    connection.reset();
+    loop.pump_for(50ms);
+}
+
+TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform][socket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioSocketConnector connector(sched);
+
+    std::optional<std::optional<std::string>> ready;
+    int others = 0;
+    const auto connection = connector.connect(
+        "/no/such/dir/x.sock",
+        {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
+         .on_data = [&others](std::string_view) { ++others; },
+         .on_end = [&others](std::optional<std::string>) { ++others; }});
+    REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
+    CHECK(ready->has_value());
+    loop.pump_for(20ms);
+    CHECK(others == 0);
+}
+
+TEST_CASE("a destroyed socket connection reports nothing more", "[platform][socket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioSocketConnector connector(sched);
+    Listener listener;
+
+    int reports = 0;
+    {
+        const auto connection = connector.connect(
+            listener.path, {.on_ready = [&reports](std::optional<std::string>) { ++reports; },
+                            .on_data = [&reports](std::string_view) { ++reports; },
+                            .on_end = [&reports](std::optional<std::string>) { ++reports; }});
+        REQUIRE(loop.pump([&reports] { return reports == 1; }));
+    }
+    const int peer = ::accept(listener.fd, nullptr, nullptr);
+    REQUIRE(peer >= 0);
+    // The client has closed: the write may fail, and nothing must reach the callbacks either way.
+    (void)::send(peer, "late\n", 5, MSG_NOSIGNAL);
+    ::close(peer);
+    loop.pump_for(50ms);
+    CHECK(reports == 1);
 }

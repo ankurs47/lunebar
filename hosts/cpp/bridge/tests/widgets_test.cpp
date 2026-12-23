@@ -4,6 +4,7 @@
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
+#include "lunebar/testing/fake_socket_connector.hpp"
 
 #include "widget_resource.hpp"
 
@@ -120,6 +121,7 @@ struct Fixture {
     testing::FakeProcessExecutor processes{scheduler};
     core::ThreadPool pool{1};
     testing::FakeFileWatcher watcher;
+    testing::FakeSocketConnector sockets;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -131,6 +133,7 @@ struct Fixture {
             .processes = processes,
             .pool = pool,
             .watcher = watcher,
+            .sockets = sockets,
             .info = {},
             .files = kFiles,
             .make_engine =

@@ -1,6 +1,7 @@
 #include "io_handlers.hpp"
 
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/core/lines.hpp"
 #include "lunebar/pick/pick.hpp"
 
 #include "process_stream.hpp"
@@ -59,11 +60,13 @@ IoHandlers::spawn(std::vector<std::string> argv,
 }
 
 Value IoHandlers::write(std::uint32_t stream, std::string text) {
-    auto* process = bridge_.handles().get_as<ProcessStream>(stream);
-    if (process == nullptr) {
+    if (auto* process = bridge_.handles().get_as<ProcessStream>(stream)) {
+        process->write(text);
+    } else if (auto* socket = bridge_.handles().get_as<SocketResource>(stream)) {
+        socket->write(text);
+    } else {
         throw HostError::failed("the stream is closed");
     }
-    process->write(text);
     return {};
 }
 
@@ -103,8 +106,55 @@ core::Task<Value> IoHandlers::http(Value, std::stop_token) {
     not_built("http");
 }
 
-std::unique_ptr<contract::Resource> IoHandlers::socket(std::string, EventEmitter) {
-    not_built("socket");
+namespace {
+
+/// What a socket's reports become on their way to JS. Shared by the three callbacks.
+struct SocketFlow {
+    EventEmitter events;
+    core::LineSplitter lines;
+    /// Set when JS frees the socket, possibly from inside an event this emits.
+    std::shared_ptr<bool> freed = std::make_shared<bool>(false);
+
+    void ready(const std::optional<std::string>& error) {
+        if (error) {
+            events.emit("err", contract::error_to_value(HostError::failed(*error)));
+        } else {
+            events.emit("ready", Value());
+        }
+    }
+
+    void data(std::string_view chunk) {
+        if (auto batch = lines.push(chunk)) {
+            events.emit("lines", Value(std::move(*batch)));
+        }
+    }
+
+    // Every line arrives before the end, unless JS frees the socket while it reads one.
+    void end(std::optional<std::string> error) {
+        if (auto last = lines.finish()) {
+            events.emit("lines", Value(std::move(*last)));
+        }
+        if (*freed) {
+            return;
+        }
+        events.emit("ended", Value::object({
+                                 {"error", error ? Value(std::move(*error)) : Value()},
+                                 {"status", Value()},
+                                 {"stderr", ""},
+                             }));
+    }
+};
+
+} // namespace
+
+std::unique_ptr<contract::Resource> IoHandlers::socket(std::string path, EventEmitter events) {
+    auto flow = std::make_shared<SocketFlow>(SocketFlow{.events = std::move(events), .lines = {}});
+    auto connection = bridge_.sockets().connect(
+        std::move(path),
+        {.on_ready = [flow](std::optional<std::string> error) { flow->ready(error); },
+         .on_data = [flow](std::string_view chunk) { flow->data(chunk); },
+         .on_end = [flow](std::optional<std::string> error) { flow->end(std::move(error)); }});
+    return std::make_unique<SocketResource>(std::move(connection), flow->freed);
 }
 
 std::unique_ptr<contract::Resource>
