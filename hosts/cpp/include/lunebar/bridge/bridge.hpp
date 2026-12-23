@@ -4,6 +4,7 @@
 #include "lunebar/contract/engine_host.hpp"
 #include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/contract/resource.hpp"
+#include "lunebar/core/apps.hpp"
 #include "lunebar/core/files.hpp"
 #include "lunebar/core/http.hpp"
 #include "lunebar/core/process.hpp"
@@ -37,6 +38,7 @@ class Bridge;
     return kind == "ended" || kind == "err";
 }
 class CoreHandlers;
+class IconHandlers;
 class IoHandlers;
 class TimeHandlers;
 class WidgetHandlers;
@@ -90,6 +92,9 @@ struct Options {
     core::Keyring* keyring;
     /// Where `secret` falls back to: files under the config directory's `secrets/`.
     core::SecretFiles& secret_files;
+    /// The installed apps (one index for every runtime of the process) and what starts them.
+    core::AppIndex& apps;
+    core::AppLauncher& launcher;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -140,6 +145,8 @@ public:
     [[nodiscard]] core::WebSocketClient& websockets() noexcept { return options_.websockets; }
     [[nodiscard]] core::Keyring* keyring() noexcept { return options_.keyring; }
     [[nodiscard]] core::SecretFiles& secret_files() noexcept { return options_.secret_files; }
+    [[nodiscard]] core::AppIndex& apps() noexcept { return options_.apps; }
+    [[nodiscard]] core::AppLauncher& launcher() noexcept { return options_.launcher; }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
         return options_.info.config_dir;
     }
@@ -176,6 +183,7 @@ private:
     contract::ResourceTable handles_;
     std::unique_ptr<contract::EngineHost> host_;
     std::unique_ptr<CoreHandlers> core_handlers_;
+    std::unique_ptr<IconHandlers> icon_handlers_;
     std::unique_ptr<IoHandlers> io_handlers_;
     std::unique_ptr<TimeHandlers> time_handlers_;
     std::unique_ptr<WidgetHandlers> widget_handlers_;

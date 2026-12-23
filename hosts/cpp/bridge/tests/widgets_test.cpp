@@ -1,6 +1,7 @@
 #include "lunebar/bridge/bridge.hpp"
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/testing/fake_apps.hpp"
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_http_client.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
@@ -93,6 +94,30 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "__host.set(pic, 'file', '/no/such/cover.png');\n"},
     {"t/picture_freed.js", "const pic = __host.widget('picture');\n"
                            "__host.set(pic, 'file', __host.path('small'));\n__host.free(pic);\n"},
+    {"t/icon_theme.js", "const img = __host.widget('image');\n__host.keep_image(img);\n"
+                        "__host.show_icon(img, 'theme', 'lunebar-alert-symbolic');\n"},
+    {"t/icon_none.js", "const img = __host.widget('image');\n__host.keep_image(img);\n"
+                       "__host.show_icon(img, 'theme', 'lunebar-alert-symbolic');\n"
+                       "__host.show_icon(img, 'none', null);\n"},
+    {"t/icon_glyph.js", "const img = __host.widget('image');\n__host.keep_image(img);\n"
+                        "__host.show_icon(img, 'glyph', 0xF408);\n"
+                        "__host.record(typeof __host.glyph_covered(0xF408));\n"},
+    {"t/icon_bad.js",
+     "const img = __host.widget('image'), label = __host.widget('label');\n"
+     "const grab = f => { try { f(); } catch (e) { __host.record(`${e.name}: ${e.message}`); } };\n"
+     "grab(() => __host.show_icon(img, 'theme', 5));\n"
+     "grab(() => __host.show_icon(img, 'glyph', 'x'));\n"
+     "grab(() => __host.show_icon(img, 'glyph', -1));\n"
+     "grab(() => __host.show_icon(img, 'wiggle', null));\n"
+     "grab(() => __host.show_icon(label, 'none', null));\n"
+     "grab(() => __host.show_icon(99, 'none', null));\n"},
+    {"t/icon_app.js", "const img = __host.widget('image');\n__host.keep_image(img);\n"
+                      "__host.show_icon(img, 'app', 'firefox');\n"},
+    {"t/icon_app_replaced.js", "const img = __host.widget('image');\n__host.keep_image(img);\n"
+                               "__host.show_icon(img, 'app', 'firefox');\n"
+                               "__host.show_icon(img, 'theme', 'lunebar-alert-symbolic');\n"},
+    {"t/icon_app_freed.js", "const img = __host.widget('image');\n"
+                            "__host.show_icon(img, 'app', 'firefox');\n__host.free(img);\n"},
     {"t/errors.js",
      "const label = __host.widget('label');\n"
      "const grab = f => { try { f(); } catch (e) { __host.record(`${e.name}: ${e.message}`); } };\n"
@@ -120,11 +145,15 @@ struct Fixture {
     /// Paths the JS under test can ask for, by name.
     std::map<std::string, std::string> paths;
     std::uint32_t picture = 0;
+    std::uint32_t image = 0;
     testing::FakeScheduler scheduler;
     testing::FakeProcessExecutor processes{scheduler};
     core::ThreadPool pool{1};
     testing::FakeFileWatcher watcher;
     testing::FakeSecretFiles secret_files;
+    testing::FakeAppSource app_source;
+    core::AppIndex apps{app_source, pool, scheduler};
+    testing::FakeAppLauncher launcher;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
     testing::FakeWebSocketClient websockets;
@@ -144,6 +173,8 @@ struct Fixture {
             .websockets = websockets,
             .keyring = nullptr,
             .secret_files = secret_files,
+            .apps = apps,
+            .launcher = launcher,
             .info = {},
             .files = kFiles,
             .make_engine =
@@ -162,6 +193,10 @@ struct Fixture {
                         picture = contract::Args("keep_picture", raw).u32(0);
                         return Value();
                     });
+                    registrar.register_function("keep_image", [this](std::span<const Value> raw) {
+                        image = contract::Args("keep_image", raw).u32(0);
+                        return Value();
+                    });
                 },
             .out = out,
             .err = err,
@@ -174,6 +209,18 @@ struct Fixture {
         REQUIRE(widget != nullptr);
         auto* paintable = gtk_picture_get_paintable(GTK_PICTURE(widget->widget()));
         return paintable == nullptr ? 0 : gdk_paintable_get_intrinsic_width(paintable);
+    }
+
+    [[nodiscard]] GtkImage* kept_image() const {
+        const auto* widget = bridge->handles().get_as<bridge::WidgetResource>(image);
+        REQUIRE(widget != nullptr);
+        return GTK_IMAGE(widget->widget());
+    }
+
+    /// The icon name the kept image shows: empty when it shows no named icon.
+    [[nodiscard]] std::string image_icon() const {
+        const char* name = gtk_image_get_icon_name(kept_image());
+        return name != nullptr ? name : "";
     }
 
     /// Runs what the pool finished until nothing more arrives.
@@ -309,6 +356,60 @@ TEST_CASE("a picture freed while its file loads is left alone", "[ui][widgets]")
     f.import_ok("lunebar:/t/picture_freed.js");
     f.settle();
     CHECK(f.bridge->handles().live_count() == 0);
+}
+
+TEST_CASE("show_icon shows a theme icon, a glyph, or nothing", "[ui][icons]") {
+    Fixture theme;
+    theme.import_ok("lunebar:/t/icon_theme.js");
+    CHECK(theme.image_icon() == "lunebar-alert-symbolic");
+
+    Fixture none;
+    none.import_ok("lunebar:/t/icon_none.js");
+    CHECK(gtk_image_get_storage_type(none.kept_image()) == GTK_IMAGE_EMPTY);
+
+    Fixture glyph;
+    glyph.import_ok("lunebar:/t/icon_glyph.js");
+    CHECK(gtk_image_get_storage_type(glyph.kept_image()) == GTK_IMAGE_PAINTABLE);
+    CHECK(glyph.records == std::vector<std::string>{"boolean"});
+}
+
+TEST_CASE("a bad show_icon is a TypeError", "[ui][icons]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/icon_bad.js");
+    CHECK(f.records == std::vector<std::string>{
+                           "TypeError: argument 3: expected a string, got a number",
+                           "TypeError: argument 3: expected a whole number, got a string",
+                           "TypeError: not a codepoint",
+                           "TypeError: no kind 'wiggle'",
+                           "TypeError: GtkLabel isn't an image",
+                           "TypeError: no widget 99",
+                       });
+}
+
+TEST_CASE("an app's icon is generic until the apps are read, then the entry's", "[ui][icons]") {
+    Fixture f;
+    f.app_source.set({{.id = "firefox",
+                       .name = "Firefox",
+                       .icon = "lunebar-alert-symbolic",
+                       .wm_class = std::nullopt,
+                       .actions = {}}});
+    f.import_ok("lunebar:/t/icon_app.js");
+    CHECK(f.image_icon() == "lunebar-app_generic-symbolic");
+    f.settle();
+    CHECK(f.image_icon() == "lunebar-alert-symbolic");
+}
+
+TEST_CASE("a later show_icon replaces a pending app, and a freed image is left alone",
+          "[ui][icons]") {
+    Fixture replaced;
+    replaced.import_ok("lunebar:/t/icon_app_replaced.js");
+    replaced.settle();
+    CHECK(replaced.image_icon() == "lunebar-alert-symbolic");
+
+    Fixture freed;
+    freed.import_ok("lunebar:/t/icon_app_freed.js");
+    freed.settle();
+    CHECK(freed.bridge->handles().live_count() == 0);
 }
 
 TEST_CASE("a bad widget call is a TypeError, and a freed widget is ignored", "[ui][widgets]") {

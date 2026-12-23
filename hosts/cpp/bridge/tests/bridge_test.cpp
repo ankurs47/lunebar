@@ -2,6 +2,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/testing/fake_apps.hpp"
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_http_client.hpp"
 #include "lunebar/testing/fake_keyring.hpp"
@@ -106,6 +107,15 @@ constexpr contract::EmbeddedFile kFiles[] = {
                           "const token = __host.token();\n"
                           "__host.secret('filed', token, 1);\n"
                           "__host.secret('loose', token, 2);\n"},
+    {"t/apps.js", "__host.set_dispatch((id, kind, payload) => "
+                  "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+                  "const token = __host.token();\n"
+                  "__host.app_lookup('Firefox', token, 1);\n"
+                  "__host.app_lookup('nope', token, 2);\n"
+                  "__host.app_launch('firefox', null);\n"
+                  "__host.app_launch('firefox', 'new-window');\n"
+                  "try { __host.app_launch('nope', null); } "
+                  "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
     {"t/websocket.js",
      "__host.set_dispatch((id, kind, payload) => "
      "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
@@ -243,6 +253,9 @@ struct Fixture {
     testing::FakeWebSocketClient websockets;
     testing::FakeKeyring keyring;
     testing::FakeSecretFiles secret_files;
+    testing::FakeAppSource app_source;
+    core::AppIndex apps{app_source, pool, scheduler};
+    testing::FakeAppLauncher launcher;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -260,6 +273,8 @@ struct Fixture {
             .websockets = websockets,
             .keyring = &keyring,
             .secret_files = secret_files,
+            .apps = apps,
+            .launcher = launcher,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",
@@ -606,6 +621,26 @@ TEST_CASE("secret falls back to a file without its last line break, and a refuse
     std::ranges::sort(f.records);
     CHECK(f.records[0] == R"(1:ok:"from-file")");
     CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("is readable by others"));
+}
+
+TEST_CASE("app_lookup answers with the entry, or null; app_launch starts or fails", "[icons]") {
+    Fixture f;
+    f.app_source.set({{.id = "firefox",
+                       .name = "Firefox",
+                       .icon = "firefox",
+                       .wm_class = std::nullopt,
+                       .actions = {{"new-window", "New Window"}}}});
+    f.launcher.known = {"firefox"};
+    f.import_ok("lunebar:/t/apps.js");
+    while (f.records.size() < 3) {
+        REQUIRE(f.scheduler.wait_and_drain(2s));
+    }
+    std::ranges::sort(f.records);
+    CHECK(f.records[0] == R"(1:ok:{"id":"firefox","name":"Firefox","icon":"firefox",)"
+                          R"("actions":[{"id":"new-window","name":"New Window"}]})");
+    CHECK(f.records[1] == "2:ok:null");
+    CHECK(f.records[2] == "Error: no app 'nope'");
+    CHECK(f.launcher.launched == std::vector<std::string>{"firefox", "firefox#new-window"});
 }
 
 TEST_CASE("a websocket reports ready, each message with its id, and its end", "[io]") {

@@ -5,6 +5,7 @@
 #include "lunebar/core/log.hpp"
 
 #include "core_handlers.hpp"
+#include "icon_handlers.hpp"
 #include "io_handlers.hpp"
 #include "resources.hpp"
 #include "time_handlers.hpp"
@@ -45,6 +46,8 @@ void Bridge::install_host_functions() {
     core_handlers_ = std::make_unique<CoreHandlers>(*this);
     Registrar registrar(*this);
     contract::bindings::core::register_handlers(registrar, *core_handlers_);
+    icon_handlers_ = std::make_unique<IconHandlers>(*this);
+    contract::bindings::icons::register_handlers(registrar, *icon_handlers_);
     io_handlers_ = std::make_unique<IoHandlers>(*this);
     contract::bindings::io::register_handlers(registrar, *io_handlers_);
     time_handlers_ = std::make_unique<TimeHandlers>(*this);
