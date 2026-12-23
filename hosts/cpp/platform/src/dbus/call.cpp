@@ -43,13 +43,14 @@ template <typename Finish> auto readable(const Finish& finish) {
 
 core::Task<Container> call(core::Scheduler& scheduler, Connection connection, Object at,
                            std::string method, Container params, CallMode mode,
-                           std::stop_token stop) {
+                           std::stop_token stop, std::chrono::milliseconds limit) {
     const auto flags = flags_of(mode);
+    const auto limit_ms = static_cast<int>(limit.count());
     co_return co_await gio_call(
-        scheduler, kTimeout, std::move(stop),
-        [connection, at, method, params, flags](const Gio::SlotAsyncReady& slot,
-                                                const Glib::RefPtr<Gio::Cancellable>& cancel) {
-            connection->call(at.path, at.iface, method, params, slot, cancel, at.name, kTimeoutMs,
+        scheduler, limit, std::move(stop),
+        [connection, at, method, params, flags,
+         limit_ms](const Gio::SlotAsyncReady& slot, const Glib::RefPtr<Gio::Cancellable>& cancel) {
+            connection->call(at.path, at.iface, method, params, slot, cancel, at.name, limit_ms,
                              flags);
         },
         readable([connection](const Glib::RefPtr<Gio::AsyncResult>& result) {
@@ -58,12 +59,13 @@ core::Task<Container> call(core::Scheduler& scheduler, Connection connection, Ob
 }
 
 core::Task<Container> call_on(core::Scheduler& scheduler, Proxy proxy, std::string method,
-                              Container params, std::stop_token stop) {
+                              Container params, std::stop_token stop,
+                              std::chrono::milliseconds limit) {
     Object at{.name = proxy->get_name(),
               .path = proxy->get_object_path(),
               .iface = proxy->get_interface_name()};
     co_return co_await call(scheduler, proxy->get_connection(), std::move(at), std::move(method),
-                            std::move(params), CallMode::NoAutoStart, std::move(stop));
+                            std::move(params), CallMode::NoAutoStart, std::move(stop), limit);
 }
 
 core::Task<Proxy> make_proxy(core::Scheduler& scheduler, Connection connection, Object at,
