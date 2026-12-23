@@ -2,8 +2,8 @@
 
 #include "lunebar/contract/generated/service_tables.hpp"
 #include "lunebar/contract/host_error.hpp"
-#include "lunebar/services/audio/pulse.hpp"
 #include "lunebar/services/arguments.hpp"
+#include "lunebar/services/audio/pulse.hpp"
 #include "lunebar/services/audio/writes.hpp"
 #include "lunebar/services/options.hpp"
 
