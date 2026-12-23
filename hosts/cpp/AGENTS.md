@@ -42,10 +42,12 @@ hold it, and look for code that can move down.
 
 ```sh
 cd hosts/cpp
-meson setup build            # clang; gcc 14+ also builds. Sanitizers: -Db_sanitize=address,undefined
+CXX=clang++ meson setup build   # CXX=g++ (14+) also builds; without CXX, meson picks gcc.
+                                # Sanitizers: -Db_sanitize=address,undefined
 ninja -C build -j6           # cap the parallelism: a full build is memory-hungry
 build/core_test              # also platform_test, services_test, bridge_test, engine_test,
-                             # contract_test, main_test, ipc_test; layer checks: meson test
+                             # contract_test, pick_test, main_test, ipc_test (no display);
+                             # layer checks: meson test
 ```
 
 - Tests needing a display (`ui_test`, `widgets_test`, `app_test`, the smoke and perf scripts) run in
