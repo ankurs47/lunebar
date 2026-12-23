@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -40,6 +41,18 @@ public:
 
     template <typename T> [[nodiscard]] T* get_as(HandleId id) const noexcept {
         return dynamic_cast<T*>(get(id));
+    }
+
+    /// The id of the first handle of type `T` that `matches`, in no particular order.
+    template <typename T, typename Matches>
+    [[nodiscard]] std::optional<HandleId> find(Matches matches) const {
+        for (const auto& [id, resource] : entries_) {
+            if (const auto* typed = dynamic_cast<const T*>(resource.get());
+                typed != nullptr && matches(*typed)) {
+                return id;
+            }
+        }
+        return std::nullopt;
     }
 
     bool free(HandleId id);

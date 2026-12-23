@@ -1,0 +1,135 @@
+#include "lunebar/bridge/bridge.hpp"
+#include "lunebar/contract/host_error.hpp"
+#include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/testing/fake_scheduler.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace lunebar;
+using bridge::Bridge;
+using bridge::Options;
+using bridge::Registrar;
+using contract::Value;
+
+namespace {
+
+// JS builds widgets through the generated host functions, and reports what it sees.
+constexpr contract::EmbeddedFile kFiles[] = {
+    {"t/build.js",
+     "const box = __host.widget('box');\n"
+     "const a = __host.widget('label'), b = __host.widget('label'), c = __host.widget('label');\n"
+     "__host.set(a, 'label', 'A'); __host.set(b, 'label', 'B'); __host.set(c, 'label', 'C');\n"
+     "__host.classes(a, ['hot', 'big'], []); __host.classes(a, [], ['big']);\n"
+     "__host.place(box, a, 0); __host.place(box, b, a); __host.place(box, c, b);\n"
+     "const names = () => __host.inspect(box).children.map(w => w.text).join('');\n"
+     "__host.record(names());\n"
+     "__host.place(box, c, 0);\n"
+     "__host.record(names());\n"
+     "__host.record(JSON.stringify(__host.inspect(box).children[1].classes));\n"
+     "__host.record(JSON.stringify(__host.inspect(box).children.map(w => w.id === a)));\n"
+     "__host.record(__host.get(a, 'label'));\n"
+     "__host.free(b);\n"
+     "__host.record(names());\n"
+     "__host.record(String(__host.get(b, 'label')));\n"
+     "__host.record(JSON.stringify(__host.handle_counts()));\n"
+     "__host.free(box); __host.free(a); __host.free(c);\n"
+     "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/errors.js",
+     "const label = __host.widget('label');\n"
+     "const grab = f => { try { f(); } catch (e) { __host.record(`${e.name}: ${e.message}`); } };\n"
+     "grab(() => __host.widget('nope'));\n"
+     "grab(() => __host.set(label, 'wrap', 'yes'));\n"
+     "grab(() => __host.set(99, 'wrap', true));\n"
+     "const other = __host.widget('label');\n"
+     "grab(() => __host.place(label, other, 0));\n"
+     "__host.place(99, label, 0);\n"
+     "const box = __host.widget('box');\n"
+     "const first = __host.widget('label');\n"
+     "const outsider = __host.widget('label');\n"
+     "__host.place(box, first, 0);\n"
+     "grab(() => __host.place(box, other, outsider));\n"
+     "grab(() => __host.place(box, first, first));\n"
+     "__host.free(outsider);\n"
+     "grab(() => __host.place(box, other, outsider));\n"
+     "__host.set(first, 'tooltip_text', 'tip');\n"
+     "__host.record(__host.inspect(first).tooltip + __host.inspect(first).tooltip);\n"
+     "__host.record(JSON.stringify(__host.inspect(box).children.length));\n"
+     "for (const handle of [other, first, box, label]) __host.free(handle);\n"},
+};
+
+struct Fixture {
+    testing::FakeScheduler scheduler;
+    std::ostringstream out;
+    std::ostringstream err;
+    std::vector<std::string> records;
+    std::shared_ptr<Bridge> bridge;
+
+    Fixture() {
+        bridge = Bridge::start(Options{
+            .scheduler = scheduler,
+            .info = {},
+            .files = kFiles,
+            .make_engine =
+                [](contract::EngineHost& host) { return engine::make_quickjs_engine(host); },
+            .on_exit = [](int) {},
+            .register_functions =
+                [this](Registrar& registrar) {
+                    registrar.register_function("record", [this](std::span<const Value> raw) {
+                        records.push_back(contract::Args("record", raw).string(0));
+                        return Value();
+                    });
+                },
+            .out = out,
+            .err = err,
+        });
+    }
+
+    void import_ok(std::string_view specifier) {
+        const auto result = bridge->import(specifier);
+        INFO((result ? std::string() : result.error().describe()));
+        REQUIRE(result);
+    }
+};
+
+} // namespace
+
+TEST_CASE("widgets are built, classed and placed in order, and freeing one takes it out",
+          "[ui][widgets]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/build.js");
+    REQUIRE(f.records.size() == 9);
+    CHECK(f.records[0] == "ABC");
+    CHECK(f.records[1] == "CAB");
+    CHECK(f.records[2].find("hot") != std::string::npos);
+    CHECK(f.records[2].find("big") == std::string::npos);
+    CHECK(f.records[3] == "[false,true,false]");
+    CHECK(f.records[4] == "A");
+    CHECK(f.records[5] == "CA");
+    CHECK(f.records[6] == "null");
+    CHECK(f.records[7] == R"({"widgets":3})");
+    CHECK(f.records[8] == "{}");
+    CHECK(f.bridge->handles().live_count() == 0);
+}
+
+TEST_CASE("a bad widget call is a TypeError, and a freed widget is ignored", "[ui][widgets]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/errors.js");
+    REQUIRE(f.records.size() == 9);
+    CHECK(f.records[0] == "TypeError: no widget type 'nope'");
+    CHECK(f.records[1] == "TypeError: GtkLabel.wrap: expected true or false, got a string");
+    CHECK(f.records[2] == "TypeError: no widget 99");
+    CHECK(f.records[3] == "TypeError: children don't go in a GtkLabel");
+    // An `after` that is not in the box, or is the child itself, or was freed, throws before the
+    // child moves.
+    CHECK(f.records[4] == "TypeError: place: `after` is not a child of the container");
+    CHECK(f.records[5] == "TypeError: place: a widget can't go after itself");
+    CHECK(f.records[6] == "TypeError: place: `after` was freed");
+    // The tooltip is lent by GTK: reading it twice must not free it.
+    CHECK(f.records[7] == "tiptip");
+    CHECK(f.records[8] == "1");
+    CHECK(f.bridge->handles().live_count() == 0);
+}

@@ -1,0 +1,103 @@
+#include "widget_handlers.hpp"
+
+#include "lunebar/contract/host_error.hpp"
+
+#include "widget_resource.hpp"
+
+#include <gtk/gtk.h>
+
+#include <format>
+
+namespace lunebar::bridge {
+
+using contract::HostError;
+using contract::Value;
+
+WidgetHandlers::WidgetHandlers(Bridge& bridge)
+    : bridge_(bridge), properties_([this](std::uint32_t id) { return require(id); }) {
+}
+
+GtkWidget* WidgetHandlers::find(std::uint32_t id) const {
+    const auto* resource = bridge_.handles().get_as<WidgetResource>(id);
+    return resource != nullptr ? resource->widget() : nullptr;
+}
+
+GtkWidget* WidgetHandlers::require(std::uint32_t id) const {
+    if (const auto widget = find(id)) {
+        return widget;
+    }
+    throw HostError::invalid(std::format("no widget {}", id));
+}
+
+Value WidgetHandlers::widget(std::string type) {
+    bridge_.require_running("widget");
+    return Value(bridge_.handles().insert(std::make_unique<WidgetResource>(ui::make_widget(type))));
+}
+
+Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
+    properties_.set(G_OBJECT(require(widget)), property, value);
+    return {};
+}
+
+Value WidgetHandlers::get(std::uint32_t widget, std::string property) {
+    const auto found = find(widget);
+    return found != nullptr ? properties_.get(G_OBJECT(found), property) : Value();
+}
+
+Value WidgetHandlers::classes(std::uint32_t widget, std::vector<std::string> add,
+                              std::vector<std::string> remove) {
+    const auto target = require(widget);
+    for (const auto& name : add) {
+        gtk_widget_add_css_class(target, name.c_str());
+    }
+    for (const auto& name : remove) {
+        gtk_widget_remove_css_class(target, name.c_str());
+    }
+    return {};
+}
+
+Value WidgetHandlers::place(std::uint32_t parent, std::uint32_t child, std::uint32_t after) {
+    const auto parent_widget = find(parent);
+    const auto child_widget = find(child);
+    if (parent_widget == nullptr || child_widget == nullptr) {
+        return {};
+    }
+    const auto after_widget = after == 0 ? nullptr : find(after);
+    if (after != 0 && after_widget == nullptr) {
+        throw contract::HostError::invalid("place: `after` was freed");
+    }
+    ui::place(parent_widget, child_widget, after_widget);
+    return {};
+}
+
+Value WidgetHandlers::remove(std::uint32_t /*parent*/, std::uint32_t child) {
+    if (const auto widget = find(child)) {
+        ui::unparent(widget);
+    }
+    return {};
+}
+
+Value WidgetHandlers::inspect(std::uint32_t widget) {
+    const auto& handles = bridge_.handles();
+    return ui::inspect(require(widget), [&handles](GtkWidget* candidate) {
+        return handles.find<WidgetResource>(
+            [candidate](const WidgetResource& resource) { return resource.widget() == candidate; });
+    });
+}
+
+Value WidgetHandlers::invoke(std::uint32_t /*widget*/, std::string method,
+                             std::span<const Value> /*args*/) {
+    throw HostError::failed(std::format("widget method '{}' is not built yet", method));
+}
+
+Value WidgetHandlers::emit(std::uint32_t /*widget*/, std::string event, const Value& /*value*/) {
+    throw HostError::failed(std::format("widget event '{}' is not built yet", event));
+}
+
+std::unique_ptr<contract::Resource>
+WidgetHandlers::connect(std::uint32_t /*widget*/, std::string event,
+                        contract::bindings::EventEmitter /*events*/) {
+    throw HostError::failed(std::format("widget event '{}' is not built yet", event));
+}
+
+} // namespace lunebar::bridge
