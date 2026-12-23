@@ -21,7 +21,9 @@ using testing::kPath;
 
 namespace {
 
-constexpr Object kAt{.name = kName, .path = kPath, .iface = kName};
+Object test_object() {
+    return {.name = kName, .path = kPath, .iface = kName};
+}
 
 template <typename T> struct Outcome {
     std::optional<T> value;
@@ -111,12 +113,12 @@ TEST_CASE("a call answers with the reply or the remote error", "[platform][dbus]
     testing::FakeService service(w.bus->connect());
     service.own_name(true);
     const auto client = w.bus->connect();
-    const auto sum = w.wait(call(w.scheduler, client, kAt, "Add", ints(2, 3), CallMode::NoAutoStart,
-                                 w.scope.stop_token()));
+    const auto sum = w.wait(call(w.scheduler, client, test_object(), "Add", ints(2, 3),
+                                 CallMode::NoAutoStart, w.scope.stop_token()));
     REQUIRE(sum.value);
     CHECK(first_int(*sum.value) == 5);
-    const auto failed = w.wait(
-        call(w.scheduler, client, kAt, "Fail", {}, CallMode::Interactive, w.scope.stop_token()));
+    const auto failed = w.wait(call(w.scheduler, client, test_object(), "Fail", {},
+                                    CallMode::Interactive, w.scope.stop_token()));
     REQUIRE(failed.error);
     CHECK(std::string(failed.error->what()) == "it failed"); // no `GDBus.Error:` prefix
 }
@@ -127,11 +129,11 @@ TEST_CASE("a name without an owner is not started, unless asked", "[platform][db
         SKIP("no dbus-daemon");
     }
     const auto client = w.bus->connect();
-    const auto plain = w.wait(call(w.scheduler, client, kAt, "Add", ints(1, 1),
+    const auto plain = w.wait(call(w.scheduler, client, test_object(), "Add", ints(1, 1),
                                    CallMode::NoAutoStart, w.scope.stop_token()));
     REQUIRE(plain.error);
     CHECK_THAT(std::string(plain.error->what()), Catch::Matchers::ContainsSubstring("not"));
-    const auto starting = w.wait(call(w.scheduler, client, kAt, "Add", ints(1, 1),
+    const auto starting = w.wait(call(w.scheduler, client, test_object(), "Add", ints(1, 1),
                                       CallMode::Starting, w.scope.stop_token()));
     REQUIRE(starting.error);
     CHECK_THAT(std::string(starting.error->what()),
@@ -146,8 +148,8 @@ TEST_CASE("a proxy has the properties and the call timeout", "[platform][dbus]")
     testing::FakeService service(w.bus->connect());
     service.own_name(true);
     service.set_count(3);
-    const auto made =
-        w.wait(make_proxy(w.scheduler, Bus::given(w.bus->connect()), kAt, w.scope.stop_token()));
+    const auto made = w.wait(
+        make_proxy(w.scheduler, Bus::given(w.bus->connect()), test_object(), w.scope.stop_token()));
     REQUIRE(made.value);
     const auto& proxy = *made.value;
     const auto count = cached_property(proxy, "Count");
@@ -163,8 +165,8 @@ TEST_CASE("a name without an owner gives an empty proxy", "[platform][dbus]") {
     if (!w.bus) {
         SKIP("no dbus-daemon");
     }
-    const auto made =
-        w.wait(make_proxy(w.scheduler, Bus::given(w.bus->connect()), kAt, w.scope.stop_token()));
+    const auto made = w.wait(
+        make_proxy(w.scheduler, Bus::given(w.bus->connect()), test_object(), w.scope.stop_token()));
     REQUIRE(made.value);
     CHECK((*made.value)->get_name_owner().empty());
     CHECK((*made.value)->get_cached_property_names().empty());
@@ -177,8 +179,8 @@ TEST_CASE("a call on a proxy goes to its object", "[platform][dbus]") {
     }
     testing::FakeService service(w.bus->connect());
     service.own_name(true);
-    const auto made =
-        w.wait(make_proxy(w.scheduler, Bus::given(w.bus->connect()), kAt, w.scope.stop_token()));
+    const auto made = w.wait(
+        make_proxy(w.scheduler, Bus::given(w.bus->connect()), test_object(), w.scope.stop_token()));
     REQUIRE(made.value);
     const auto sum =
         w.wait(call_on(w.scheduler, *made.value, "Add", ints(4, 5), w.scope.stop_token()));
@@ -193,8 +195,8 @@ TEST_CASE("a cancelled owner ends the making of a proxy", "[platform][dbus]") {
     }
     std::stop_source stop;
     stop.request_stop();
-    const auto made =
-        w.wait(make_proxy(w.scheduler, Bus::given(w.bus->connect()), kAt, stop.get_token()));
+    const auto made = w.wait(
+        make_proxy(w.scheduler, Bus::given(w.bus->connect()), test_object(), stop.get_token()));
     REQUIRE(made.error);
     CHECK(made.error->kind() == core::ErrorKind::Cancelled);
 }
@@ -223,17 +225,69 @@ TEST_CASE("a name watch reports the owner, then none, and stops when dropped", "
     CHECK(seen.size() == reports); // nothing after the drop
 }
 
-TEST_CASE("a watch on a bus that is being connected reports nothing once dropped",
-          "[platform][dbus]") {
+namespace {
+
+/// The session bus is nowhere for as long as this lives.
+class NoSessionBus {
+public:
+    NoSessionBus() {
+        g_setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/lunebar-test-bus", TRUE);
+    }
+    ~NoSessionBus() { g_unsetenv("DBUS_SESSION_BUS_ADDRESS"); }
+
+    NoSessionBus(const NoSessionBus&) = delete;
+    NoSessionBus& operator=(const NoSessionBus&) = delete;
+};
+
+} // namespace
+
+TEST_CASE("a watch on a bus that cannot be reached reports no owner once", "[platform][dbus]") {
     World w;
+    const NoSessionBus nowhere;
+    int reports = 0;
+    const auto watch = NameWatch::on_bus(w.scheduler, Bus::session(), kName,
+                                         [&reports](std::optional<std::string_view> owner) {
+                                             CHECK_FALSE(owner);
+                                             ++reports;
+                                         });
+    REQUIRE(w.loop.pump([&] { return reports > 0; }));
+    w.loop.pump_for(50ms);
+    CHECK(reports == 1);
+}
+
+TEST_CASE("a report may drop the watch that made it", "[platform][dbus]") {
+    World w;
+    const NoSessionBus nowhere;
+    std::optional<NameWatch> watch;
+    bool reported = false;
+    watch =
+        NameWatch::on_bus(w.scheduler, Bus::session(), kName, [&](std::optional<std::string_view>) {
+            reported = true;
+            watch.reset();
+        });
+    REQUIRE(w.loop.pump([&] { return reported; }));
+    CHECK_FALSE(watch);
+}
+
+TEST_CASE("a watch dropped while connecting reports nothing", "[platform][dbus]") {
+    World w;
+    const NoSessionBus nowhere;
     int reports = 0;
     {
         const auto watch =
             NameWatch::on_bus(w.scheduler, Bus::session(), kName,
                               [&reports](std::optional<std::string_view>) { ++reports; });
     }
-    w.loop.pump_for(50ms);
+    w.loop.pump_for(100ms);
     CHECK(reports == 0);
+}
+
+TEST_CASE("a bus is copied into its connecting", "[platform][dbus]") {
+    World w;
+    const NoSessionBus nowhere;
+    auto task = Bus::session().connect(w.scheduler, w.scope.stop_token()); // the temporary is gone
+    const auto connected = w.wait(std::move(task));
+    CHECK(connected.error);
 }
 
 TEST_CASE("the second asker for a name is told no, and gets it once the first drops",
@@ -262,7 +316,7 @@ TEST_CASE("a watched proxy calls back until dropped, and lets the proxy go", "[p
     testing::FakeService service(w.bus->connect());
     service.own_name(true);
     const auto client = Bus::given(w.bus->connect());
-    auto proxy = w.wait(make_proxy(w.scheduler, client, kAt, w.scope.stop_token()));
+    auto proxy = w.wait(make_proxy(w.scheduler, client, test_object(), w.scope.stop_token()));
     REQUIRE(proxy.value);
     std::vector<std::string> seen;
     std::optional<WatchedProxy> watched;
@@ -285,9 +339,12 @@ TEST_CASE("a watched proxy calls back until dropped, and lets the proxy go", "[p
         return has("properties") && has("signal Ping") && has("owner false");
     }));
 
-    const std::weak_ptr<void> unused;
+    // Nothing keeps the proxy once the handlers and the owner let go.
+    gpointer weak = proxy.value->get()->gobj();
+    g_object_add_weak_pointer(G_OBJECT(weak), &weak);
     watched.reset();
     proxy.value.reset();
+    CHECK(weak == nullptr);
     const auto reports = seen.size();
     service.own_name(true);
     w.loop.pump_for(50ms);
