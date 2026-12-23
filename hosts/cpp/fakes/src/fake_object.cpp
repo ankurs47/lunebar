@@ -126,6 +126,10 @@ FakeObject::FakeObject(platform::dbus::Connection connection, std::string path,
 }
 
 FakeObject::~FakeObject() {
+    // A call held and never released would stay unanswered, and GIO leaks it with its message.
+    for (auto& [method, invocation] : std::exchange(script_->pending, {})) {
+        script_->answer(method, invocation);
+    }
     connection_->unregister_object(registration_);
 }
 
