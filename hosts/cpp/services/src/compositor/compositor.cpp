@@ -103,7 +103,7 @@ Compositor::start_backend(core::Scheduler& scheduler, const platform::wayland::R
     std::optional<Caps> caps;
     try {
         caps = co_await core::within(scheduler, kStartTimeout, stop, [&](std::stop_token inner) {
-            return backend->start(Wayland{registry}, items_, std::move(inner));
+            return backend->start(Wayland{&registry}, items_, std::move(inner));
         });
     } catch (const core::Error& error) {
         failure = error.kind() == core::ErrorKind::TimedOut
