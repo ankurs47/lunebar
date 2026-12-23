@@ -766,7 +766,7 @@ TEST_CASE("a socket sends what is written, in order, even before it is connected
     Listener listener;
 
     std::optional<std::optional<std::string>> ready;
-    const auto connection = connector.connect(
+    auto connection = connector.connect(
         listener.path,
         {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
          .on_data = [](std::string_view) {},
@@ -788,6 +788,9 @@ TEST_CASE("a socket sends what is written, in order, even before it is connected
     }));
     CHECK(got == "ping\npong\n");
     ::close(peer);
+    // The cancelled read finishes on the loop; stopping before that leaks it.
+    connection.reset();
+    loop.pump_for(50ms);
 }
 
 TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform][socket]") {
