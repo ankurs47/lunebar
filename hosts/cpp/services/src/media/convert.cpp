@@ -143,7 +143,8 @@ Player player_of(std::string_view id, const Json& root, const Json& player) {
     if (const auto volume = number(player, "Volume"); volume && std::isfinite(*volume)) {
         result.volume = std::round(std::max(*volume, 0.0) * 100.0);
     }
-    if (const auto* const shuffle = member(player, "Shuffle"); shuffle && shuffle->is_boolean()) {
+    if (const auto* const shuffle = member(player, "Shuffle");
+        shuffle != nullptr && shuffle->is_boolean()) {
         result.shuffle = shuffle->get<bool>();
     }
     result.repeat = repeat_of(player);

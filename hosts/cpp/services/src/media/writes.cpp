@@ -32,13 +32,14 @@ const Player* find(const Snapshot& snapshot, const std::string& id) {
 } // namespace
 
 std::string Key::text() const {
-    const auto named = std::ranges::find(kFields, field, &decltype(kFields)::value_type::second);
+    const auto* const named =
+        std::ranges::find(kFields, field, &decltype(kFields)::value_type::second);
     return std::format("{}/{}", named->first, player);
 }
 
 std::optional<Key> Key::parse(std::string_view text) {
     const auto slash = text.find('/');
-    const auto named =
+    const auto* const named =
         std::ranges::find(kFields, text.substr(0, slash), &decltype(kFields)::value_type::first);
     if (slash == std::string_view::npos || named == kFields.end()) {
         return std::nullopt;
@@ -64,7 +65,8 @@ Key key_of(std::optional<std::string_view> list, const Value& id, std::string_vi
     if (*list != "players" || !player) {
         throw unknown();
     }
-    const auto named = std::ranges::find(kFields, field, &decltype(kFields)::value_type::first);
+    const auto* const named =
+        std::ranges::find(kFields, field, &decltype(kFields)::value_type::first);
     if (named == kFields.end() || named->second == Key::Field::Position) {
         throw unknown();
     }
@@ -120,11 +122,11 @@ Value current_value(const Snapshot& snapshot, const Key& key, core::Clock::time_
         return seconds ? Value(*seconds) : Value();
     }
     case Key::Field::Volume:
-        return player && player->volume ? Value(*player->volume) : Value();
+        return player != nullptr && player->volume ? Value(*player->volume) : Value();
     case Key::Field::Shuffle:
-        return player && player->shuffle ? Value(*player->shuffle) : Value();
+        return player != nullptr && player->shuffle ? Value(*player->shuffle) : Value();
     case Key::Field::Repeat:
-        return player && player->repeat ? Value(std::string(*player->repeat)) : Value();
+        return player != nullptr && player->repeat ? Value(std::string(*player->repeat)) : Value();
     }
     return {};
 }
@@ -134,7 +136,7 @@ std::optional<Request> request_of(const Key& key, const Value& value, const Snap
     case Key::Field::Position: {
         // A seek for a player that's no longer there isn't sent to another.
         const auto seconds = value.as_f64();
-        return find(snapshot, key.player) && seconds
+        return find(snapshot, key.player) != nullptr && seconds
                    ? std::optional(Request::position(key.player, *seconds))
                    : std::nullopt;
     }
@@ -148,7 +150,7 @@ std::optional<Request> request_of(const Key& key, const Value& value, const Snap
     }
     case Key::Field::Repeat: {
         const auto mode = value.as_str();
-        const auto found = mode ? std::ranges::find(kRepeats, *mode) : kRepeats.end();
+        const auto* const found = mode ? std::ranges::find(kRepeats, *mode) : kRepeats.end();
         return found != kRepeats.end() ? std::optional(Request::repeat_mode(key.player, *found))
                                        : std::nullopt;
     }

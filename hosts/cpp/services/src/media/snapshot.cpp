@@ -92,7 +92,7 @@ std::string describe(const Request& request) {
     case Request::Type::Shuffle:
         return std::format("Shuffle(\"{}\", {})", request.player, request.on);
     case Request::Type::Repeat:
-        return std::format("Repeat(\"{}\", \"{}\")", request.player, request.repeat);
+        return std::format(R"(Repeat("{}", "{}"))", request.player, request.repeat);
     case Request::Type::Position:
         return std::format("Position(\"{}\", {})", request.player, float_text(request.number));
     }

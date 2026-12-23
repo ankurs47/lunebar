@@ -33,7 +33,7 @@ struct Named {
 
 // `play` is `Play`; `play_pause_player` is `PlayPause`, for the item method of that name.
 std::optional<Named> command_of(std::string_view method) {
-    static constexpr std::array<std::pair<std::string_view, Command>, 7> kCommands{{
+    static constexpr std::array<std::pair<std::string_view, Command>, 7> commands{{
         {"play", Command::Play},
         {"pause", Command::Pause},
         {"play_pause", Command::PlayPause},
@@ -45,8 +45,9 @@ std::optional<Named> command_of(std::string_view method) {
     const bool item = method.ends_with("_player");
     const auto name =
         item ? method.substr(0, method.size() - std::string_view("_player").size()) : method;
-    const auto found = std::ranges::find(kCommands, name, &decltype(kCommands)::value_type::first);
-    if (found == kCommands.end()) {
+    const auto* const found =
+        std::ranges::find(commands, name, &decltype(commands)::value_type::first);
+    if (found == commands.end()) {
         return std::nullopt;
     }
     return Named{.command = found->second, .for_item = item};
@@ -110,7 +111,7 @@ std::optional<std::chrono::milliseconds> MediaService::next_tick() const {
     }
     // A margin past the second, so the tick reads it rather than the one before.
     const double fraction = *seconds - std::floor(*seconds);
-    const double wait = std::clamp((1.0 - fraction) / player->rate + 0.02, 0.05, 1.0);
+    const double wait = std::clamp(((1.0 - fraction) / player->rate) + 0.02, 0.05, 1.0);
     return std::chrono::milliseconds(std::llround(wait * 1000.0));
 }
 
