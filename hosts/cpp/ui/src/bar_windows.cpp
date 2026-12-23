@@ -22,6 +22,7 @@ const BarWindow* BarWindows::find(std::string_view key) const noexcept {
 
 std::vector<core::OpenWindow> BarWindows::open_windows() const {
     std::vector<core::OpenWindow> open;
+    open.reserve(windows_.size());
     for (const auto& [key, entry] : windows_) {
         open.push_back({key, entry.window->output(), entry.window->options()});
     }
@@ -47,7 +48,7 @@ void BarWindows::open(const core::Placement& placement) {
         },
         false);
     windows_.insert_or_assign(placement.key, std::move(entry));
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): a false positive on the unique_ptr moved in
 
 void BarWindows::close(const std::string& key) {
     windows_.erase(key);

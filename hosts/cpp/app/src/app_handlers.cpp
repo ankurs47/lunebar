@@ -54,25 +54,25 @@ std::shared_ptr<Runtime> AppHandlers::active_runtime() const {
 
 Value AppHandlers::set_bars(std::span<const Value> placements) {
     if (!active_runtime()) {
-        return Value();
+        return {};
     }
     const auto parsed = placements | std::views::transform(ui::placement_from_value) |
                         std::ranges::to<std::vector>();
     app_.place(parsed);
-    return Value();
+    return {};
 }
 
 Value AppHandlers::set_content(std::string key, std::uint32_t widget) {
     if (const auto runtime = active_runtime()) {
         app_.set_content(key, runtime->bridge->widget(widget));
     }
-    return Value();
+    return {};
 }
 
 Value AppHandlers::set_styles(const Value& options) {
     const auto found = caller();
     if (!found) {
-        return Value();
+        return {};
     }
     found->runtime->styles =
         StyleChoice{.theme = std::string(options.get("theme").as_str().value_or("default")),
@@ -80,7 +80,7 @@ Value AppHandlers::set_styles(const Value& options) {
     if (found->role == Role::Active) {
         app_.apply_styles(*found->runtime);
     }
-    return Value();
+    return {};
 }
 
 Value AppHandlers::config_loaded(std::string /*name*/, const Value& options) {
@@ -92,19 +92,19 @@ Value AppHandlers::config_loaded(std::string /*name*/, const Value& options) {
         app_.config_loaded(*found->runtime, found->role,
                            options.get("notify_errors").as_bool().value_or(true), error);
     }
-    return Value();
+    return {};
 }
 
 Value AppHandlers::config_failed(std::string message) {
     if (const auto found = caller()) {
         app_.config_failed(*found->runtime, found->role, message);
     }
-    return Value();
+    return {};
 }
 
 Value AppHandlers::is_reload() {
     const auto found = caller();
-    return Value(found && found->role == Role::Pending);
+    return {found && found->role == Role::Pending};
 }
 
 std::unique_ptr<contract::Resource>

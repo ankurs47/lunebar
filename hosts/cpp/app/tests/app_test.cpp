@@ -171,8 +171,8 @@ TEST_CASE("a pending runtime may not touch the bars until it is accepted", "[app
     f.events.clear();
     f.records.clear();
     // The reload places no bars and reports its load only after trying.
-    f.boots.push_back("__host.record(`reload=${__host.is_reload()}`);\n"
-                      "__host.set_bars([]);\n__host.record('placed');\n");
+    f.boots.emplace_back("__host.record(`reload=${__host.is_reload()}`);\n"
+                         "__host.set_bars([]);\n__host.record('placed');\n");
     f.app->reload();
     CHECK(f.app->is_reloading());
     CHECK(f.recorded("reload=true"));
