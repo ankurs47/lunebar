@@ -3,6 +3,7 @@
 #include "lunebar/core/log.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
 #include "lunebar/testing/fake_file_watcher.hpp"
+#include "lunebar/testing/fake_http_client.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 #include "lunebar/testing/fake_socket_connector.hpp"
@@ -81,6 +82,16 @@ constexpr contract::EmbeddedFile kFiles[] = {
                                       "  __host.record(kind);\n"
                                       "  if (kind === 'lines') __host.free(sock);\n"
                                       "});\n"},
+    {"t/http.js",
+     "__host.set_dispatch((id, kind, payload) => "
+     "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+     "const token = __host.token();\n"
+     "const ask = (extra) => ({ method: 'GET', url: 'http://x.test/a', headers: { 'X-A': '1' },\n"
+     "  timeout: 2, ...extra });\n"
+     "__host.http(ask({ body: 'hi' }), token, 1);\n"
+     "__host.http(ask({ pick: '.n' }), token, 2);\n"
+     "__host.http(ask({ timeout: 0 }), token, 3);\n"
+     "__host.http(ask({ headers: 5 }), token, 4);\n"},
     {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                          "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
     {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
@@ -205,6 +216,7 @@ struct Fixture {
     core::ThreadPool pool{1};
     testing::FakeFileWatcher watcher;
     testing::FakeSocketConnector sockets;
+    testing::FakeHttpClient http;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -218,6 +230,7 @@ struct Fixture {
             .pool = pool,
             .watcher = watcher,
             .sockets = sockets,
+            .http = http,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",
@@ -486,6 +499,57 @@ TEST_CASE("a fake file watcher skips a watch that a callback freed") {
     watcher.changed("/p");
     CHECK(second_calls == 0);
     CHECK(watcher.watched() == std::vector<std::string>{"/p"});
+}
+
+TEST_CASE("http sends the request and answers with the response and its pick", "[io]") {
+    Fixture f;
+    f.http.answer({.status = 200,
+                   .reason = "OK",
+                   .headers = {{"set-cookie", "a=1"}, {"set-cookie", "b=2"}, {"x-n", "3"}},
+                   .body = R"({"n":41})"});
+    f.import_ok("lunebar:/t/http.js");
+    while (f.records.size() < 4) {
+        REQUIRE(f.scheduler.wait_and_drain(2s));
+    }
+    std::ranges::sort(f.records);
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring("headers is an object"));
+    CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("no timeout"));
+    CHECK(f.records[2] ==
+          R"(ok:{"status":200,"reason":"OK","headers":{"set-cookie":"a=1, b=2","x-n":"3"},)"
+          R"("text":"","picked":41})");
+    CHECK(f.records[3] ==
+          R"(ok:{"status":200,"reason":"OK","headers":{"set-cookie":"a=1, b=2","x-n":"3"},)"
+          R"("text":"{\"n\":41}","picked":null})");
+    REQUIRE(f.http.sent().size() == 2);
+    const auto& first = f.http.sent().front();
+    CHECK(first.method == "GET");
+    CHECK(first.url == "http://x.test/a");
+    CHECK(first.headers == std::vector<std::pair<std::string, std::string>>{{"X-A", "1"}});
+    CHECK(first.timeout == 2000ms);
+}
+
+TEST_CASE("an http failure and a non-success pick are left whole", "[io]") {
+    Fixture f;
+    f.http.answer({.status = 500, .reason = "Oops", .headers = {}, .body = "not json"});
+    f.import_ok("lunebar:/t/http.js");
+    while (f.records.size() < 4) {
+        REQUIRE(f.scheduler.wait_and_drain(2s));
+    }
+    std::ranges::sort(f.records);
+    CHECK(f.records[2] ==
+          R"(ok:{"status":500,"reason":"Oops","headers":{},"text":"not json","picked":null})");
+}
+
+TEST_CASE("an http failure rejects the call", "[io]") {
+    Fixture f;
+    f.http.fail(core::Error::failed("connection refused"));
+    f.import_ok("lunebar:/t/http.js");
+    while (f.records.size() < 4) {
+        REQUIRE(f.scheduler.wait_and_drain(2s));
+    }
+    CHECK(std::ranges::count_if(f.records, [](const std::string& record) {
+              return record.contains("connection refused");
+          }) == 2);
 }
 
 TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {

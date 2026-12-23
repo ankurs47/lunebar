@@ -5,6 +5,7 @@ platform_sources = files(
     'src/gio_socket_connector.cpp',
     'src/glib_scheduler.cpp',
     'src/log_sink.cpp',
+    'src/soup_http_client.cpp',
 )
 
 # `platform` is the GLib/GIO glue: it implements `core` interfaces on glibmm/giomm and adds
@@ -13,7 +14,9 @@ glibmm_dep = dependency('glibmm-2.68', include_type: 'system')
 giomm_dep = dependency('giomm-2.68', include_type: 'system')
 sigc_dep = dependency('sigc++-3.0', include_type: 'system')
 
-platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep]
+soup_dep = dependency('libsoup-3.0', include_type: 'system')
+
+platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep, soup_dep]
 
 platform_lib = static_library(
     'lunebar_platform',

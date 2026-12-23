@@ -2,6 +2,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
 #include "lunebar/testing/fake_file_watcher.hpp"
+#include "lunebar/testing/fake_http_client.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 #include "lunebar/testing/fake_socket_connector.hpp"
@@ -122,6 +123,7 @@ struct Fixture {
     core::ThreadPool pool{1};
     testing::FakeFileWatcher watcher;
     testing::FakeSocketConnector sockets;
+    testing::FakeHttpClient http;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -134,6 +136,7 @@ struct Fixture {
             .pool = pool,
             .watcher = watcher,
             .sockets = sockets,
+            .http = http,
             .info = {},
             .files = kFiles,
             .make_engine =
