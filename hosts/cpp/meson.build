@@ -311,6 +311,7 @@ if get_option('tests')
     ipc_test_exe = executable(
         'ipc_test',
         'app/tests/ipc_test.cpp',
+        'app/tests/ipc_text_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [app_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,

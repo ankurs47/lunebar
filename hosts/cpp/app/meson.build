@@ -6,6 +6,7 @@ app_sources = files(
     'src/ipc/lock.cpp',
     'src/ipc/paths.cpp',
     'src/ipc/protocol.cpp',
+    'src/ipc/text.cpp',
 )
 
 # `app` is what runs the bar: the runtimes, the bar windows they fill and the host functions that
