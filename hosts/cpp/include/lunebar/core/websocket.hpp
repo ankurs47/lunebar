@@ -16,7 +16,7 @@ namespace lunebar::core {
 /// What a WebSocket is opened with.
 struct WebSocketRequest {
     std::string url;
-    StringMap headers;
+    StringPairs headers;
     std::vector<std::string> protocols;
     /// The largest message accepted, in bytes; a bigger one closes the connection.
     std::uint32_t max_message_bytes = 0;

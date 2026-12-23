@@ -24,7 +24,7 @@ void collect_header(const char* name, const char* value, gpointer out) {
     std::string key(name);
     std::ranges::transform(key, key.begin(),
                            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    static_cast<core::StringMap*>(out)->emplace_back(std::move(key), value);
+    static_cast<core::StringPairs*>(out)->emplace_back(std::move(key), value);
 }
 
 /// Hands a GIO-style result to a giomm slot, from a C API that wants a `GAsyncReadyCallback`.

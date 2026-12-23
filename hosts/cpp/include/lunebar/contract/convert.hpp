@@ -40,7 +40,7 @@ namespace lunebar::contract {
 [[nodiscard]] inline Value to_value(const ValueObject& v) {
     return Value(v);
 }
-[[nodiscard]] inline Value to_value(const core::StringMap& v) {
+[[nodiscard]] inline Value to_value(const core::StringPairs& v) {
     ValueObject out;
     out.reserve(v.size());
     for (const auto& [k, val] : v) {
@@ -122,14 +122,14 @@ template <typename T> [[nodiscard]] Value to_value(const std::vector<T>& items) 
     return *obj;
 }
 
-[[nodiscard]] inline core::StringMap from_value(const Value& v, std::type_identity<core::StringMap>,
-                                                std::string_view ctx) {
+[[nodiscard]] inline core::StringPairs
+from_value(const Value& v, std::type_identity<core::StringPairs>, std::string_view ctx) {
     const auto* obj = v.as_object();
     if (obj == nullptr) {
         fail_host(HostErrorKind::Invalid, "{}: expected an object of strings, got {}", ctx,
                   v.kind());
     }
-    core::StringMap out;
+    core::StringPairs out;
     out.reserve(obj->size());
     for (const auto& [k, val] : *obj) {
         auto s = val.as_str();

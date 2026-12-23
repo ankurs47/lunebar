@@ -228,13 +228,13 @@ std::vector<std::string> Args::strings(std::size_t index) const {
     return out;
 }
 
-core::StringMap Args::string_map(std::size_t index) const {
+core::StringPairs Args::string_map(std::size_t index) const {
     const auto& v = get(index);
     const auto* obj = v.as_object();
     if (obj == nullptr) {
         expected(index, "an object of strings", v);
     }
-    core::StringMap out;
+    core::StringPairs out;
     out.reserve(obj->size());
     for (const auto& [k, val] : *obj) {
         auto s = val.as_str();

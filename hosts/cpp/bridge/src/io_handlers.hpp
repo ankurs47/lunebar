@@ -22,14 +22,14 @@ public:
     core::Task<contract::Value> http(contract::Value request, std::stop_token stop) override;
     std::unique_ptr<contract::Resource> socket(std::string path,
                                                contract::bindings::EventEmitter events) override;
-    std::unique_ptr<contract::Resource> websocket(std::string url, core::StringMap headers,
+    std::unique_ptr<contract::Resource> websocket(std::string url, core::StringPairs headers,
                                                   std::vector<std::string> protocols,
                                                   std::uint32_t max_message_bytes,
                                                   std::string request_id,
                                                   contract::bindings::EventEmitter events) override;
     std::unique_ptr<contract::Resource>
     watch_file(std::string path, contract::bindings::EventEmitter events) override;
-    std::unique_ptr<contract::Resource> spawn(std::vector<std::string> argv, core::StringMap env,
+    std::unique_ptr<contract::Resource> spawn(std::vector<std::string> argv, core::StringPairs env,
                                               bool input,
                                               contract::bindings::EventEmitter events) override;
 

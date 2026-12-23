@@ -36,7 +36,7 @@ TEST_CASE("url_host is the lower-case host", "[core][http]") {
 }
 
 TEST_CASE("headers are found by any case", "[core][http]") {
-    const lunebar::core::StringMap headers{{"content-type", "a"}, {"x", "b"}};
+    const lunebar::core::StringPairs headers{{"content-type", "a"}, {"x", "b"}};
     CHECK(lunebar::core::find_header(headers, "Content-Type") == "a");
     CHECK_FALSE(lunebar::core::find_header(headers, "y"));
 }

@@ -19,7 +19,7 @@ namespace lunebar::core {
 struct ProcessSpec {
     std::vector<std::string> argv = {};
     std::optional<std::string> cwd = std::nullopt;
-    StringMap env = {};
+    StringPairs env = {};
     bool inherit_env = true;
     std::optional<std::string> stdin_data = std::nullopt;
     /// A streaming child gets a pipe for `ProcessStream::write`; without it, its stdin is empty

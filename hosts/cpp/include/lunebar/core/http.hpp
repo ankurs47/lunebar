@@ -19,7 +19,7 @@ namespace lunebar::core {
 struct HttpRequest {
     std::string method;
     std::string url;
-    StringMap headers;
+    StringPairs headers;
     std::optional<std::string> body;
     std::chrono::milliseconds timeout{};
 };
@@ -29,7 +29,7 @@ struct HttpResponse {
     unsigned status = 0;
     std::string reason;
     /// Names in lower case, in the order received.
-    StringMap headers;
+    StringPairs headers;
     /// The bytes as they came; they need not be UTF-8.
     std::string body;
 };
@@ -66,7 +66,7 @@ private:
 };
 
 /// The value of the first header called `name` (case-insensitive).
-[[nodiscard]] std::optional<std::string_view> find_header(const StringMap& headers,
+[[nodiscard]] std::optional<std::string_view> find_header(const StringPairs& headers,
                                                           std::string_view name);
 
 /// The lower-case host of an `http(s)` URL, or empty when it has none.

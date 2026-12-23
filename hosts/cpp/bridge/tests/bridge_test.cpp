@@ -414,7 +414,7 @@ TEST_CASE("a spawned child's output, stderr and end reach JS in order, and the h
     child.install(f);
     f.import_ok("lunebar:/t/spawn.js");
     CHECK(child.spec.argv == std::vector<std::string>{"prog", "x"});
-    CHECK(child.spec.env == core::StringMap{{"A", "b"}});
+    CHECK(child.spec.env == core::StringPairs{{"A", "b"}});
     CHECK(child.spec.stdin_pipe);
     CHECK(child.written == "hello\n");
     CHECK(f.processes.detached() == std::vector<std::vector<std::string>>{{"sleep", "1"}});
@@ -570,7 +570,7 @@ TEST_CASE("http sends the request and answers with the response and its pick", "
     const auto& first = f.http.sent().front();
     CHECK(first.method == "GET");
     CHECK(first.url == "http://x.test/a");
-    CHECK(first.headers == core::StringMap{{"X-A", "1"}});
+    CHECK(first.headers == core::StringPairs{{"X-A", "1"}});
     CHECK(first.timeout == 2000ms);
 }
 
@@ -651,7 +651,7 @@ TEST_CASE("a websocket reports ready, each message with its id, and its end", "[
     REQUIRE(f.websockets.open().size() == 1);
     const auto opened = f.websockets.open().front();
     CHECK(opened.url == "wss://x.test/s");
-    CHECK(opened.headers == core::StringMap{{"A", "b"}});
+    CHECK(opened.headers == core::StringPairs{{"A", "b"}});
     CHECK(opened.protocols == std::vector<std::string>{"v1"});
     CHECK(opened.max_message_bytes == 4096);
     f.websockets.ready();

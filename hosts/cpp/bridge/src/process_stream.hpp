@@ -18,7 +18,7 @@ public:
     /// `lines` events in batches, its stderr is logged and its tail kept, and `ended` comes last
     /// with `{ error, status, stderr }`. Throws `core::Error` when it cannot start.
     [[nodiscard]] static std::unique_ptr<ProcessStream>
-    start(core::ProcessExecutor& executor, std::vector<std::string> argv, core::StringMap env,
+    start(core::ProcessExecutor& executor, std::vector<std::string> argv, core::StringPairs env,
           bool input, contract::bindings::EventEmitter events);
 
     ~ProcessStream() override;

@@ -132,7 +132,7 @@ struct Info {
     std::string config_dir;
     std::string home_dir;
     std::string hostname;
-    ::lunebar::core::StringMap env;
+    ::lunebar::core::StringPairs env;
     std::optional<std::string> test_file;
     bool display{};
 
@@ -201,7 +201,7 @@ struct AppEntry {
 struct HttpRequest {
     std::string method;
     std::string url;
-    ::lunebar::core::StringMap headers;
+    ::lunebar::core::StringPairs headers;
     std::optional<std::string> body;
     double timeout{};
     std::optional<std::string> pick;
@@ -212,7 +212,7 @@ struct HttpRequest {
 struct HttpAnswer {
     double status{};
     std::string reason;
-    ::lunebar::core::StringMap headers;
+    ::lunebar::core::StringPairs headers;
     std::string text;
     Value picked;
 
@@ -231,7 +231,7 @@ struct HttpHit {
     std::string method;
     std::string path;
     std::string query;
-    ::lunebar::core::StringMap headers;
+    ::lunebar::core::StringPairs headers;
     std::string body;
 
     [[nodiscard]] bool operator==(const HttpHit&) const = default;
@@ -312,7 +312,7 @@ struct Output {
         .config_dir = from_value_as<std::string>(v.get("config_dir"), "Info.config_dir"),
         .home_dir = from_value_as<std::string>(v.get("home_dir"), "Info.home_dir"),
         .hostname = from_value_as<std::string>(v.get("hostname"), "Info.hostname"),
-        .env = from_value_as<::lunebar::core::StringMap>(v.get("env"), "Info.env"),
+        .env = from_value_as<::lunebar::core::StringPairs>(v.get("env"), "Info.env"),
         .test_file = from_value_as<std::optional<std::string>>(v.get("test_file"), "Info.test_file"),
         .display = from_value_as<bool>(v.get("display"), "Info.display"),
     };
@@ -477,7 +477,7 @@ struct Output {
     return HttpRequest{
         .method = from_value_as<std::string>(v.get("method"), "HttpRequest.method"),
         .url = from_value_as<std::string>(v.get("url"), "HttpRequest.url"),
-        .headers = from_value_as<::lunebar::core::StringMap>(v.get("headers"), "HttpRequest.headers"),
+        .headers = from_value_as<::lunebar::core::StringPairs>(v.get("headers"), "HttpRequest.headers"),
         .body = from_value_as<std::optional<std::string>>(v.get("body"), "HttpRequest.body"),
         .timeout = from_value_as<double>(v.get("timeout"), "HttpRequest.timeout"),
         .pick = from_value_as<std::optional<std::string>>(v.get("pick"), "HttpRequest.pick"),
@@ -501,7 +501,7 @@ struct Output {
     return HttpAnswer{
         .status = from_value_as<double>(v.get("status"), "HttpAnswer.status"),
         .reason = from_value_as<std::string>(v.get("reason"), "HttpAnswer.reason"),
-        .headers = from_value_as<::lunebar::core::StringMap>(v.get("headers"), "HttpAnswer.headers"),
+        .headers = from_value_as<::lunebar::core::StringPairs>(v.get("headers"), "HttpAnswer.headers"),
         .text = from_value_as<std::string>(v.get("text"), "HttpAnswer.text"),
         .picked = from_value_as<Value>(v.get("picked"), "HttpAnswer.picked"),
     };
@@ -544,7 +544,7 @@ struct Output {
         .method = from_value_as<std::string>(v.get("method"), "HttpHit.method"),
         .path = from_value_as<std::string>(v.get("path"), "HttpHit.path"),
         .query = from_value_as<std::string>(v.get("query"), "HttpHit.query"),
-        .headers = from_value_as<::lunebar::core::StringMap>(v.get("headers"), "HttpHit.headers"),
+        .headers = from_value_as<::lunebar::core::StringPairs>(v.get("headers"), "HttpHit.headers"),
         .body = from_value_as<std::string>(v.get("body"), "HttpHit.body"),
     };
 }

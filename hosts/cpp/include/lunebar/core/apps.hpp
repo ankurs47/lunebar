@@ -26,7 +26,7 @@ struct AppEntry {
     std::optional<std::string> icon;
     std::optional<std::string> wm_class;
     /// Desktop actions as `(id, name)`.
-    StringMap actions;
+    StringPairs actions;
 
     bool operator==(const AppEntry&) const = default;
 };
