@@ -10,6 +10,7 @@ ui_sources = files(
     'src/styles.cpp',
     'src/stylesheet.cpp',
     'src/widget_factory.cpp',
+    'src/wrapped.cpp',
 )
 
 # `ui` is GTK: the widgets the JS layer builds and the bar's windows. System headers, so Lunebar's
@@ -25,7 +26,16 @@ gobject_dep = dependency('gobject-2.0', version: '>=2.74', include_type: 'system
 
 layer_shell_dep = dependency('gtk4-layer-shell-0', include_type: 'system')
 
-ui_deps = [core_dep, contract_dep, gtk_dep, gtkmm_dep, sigc_dep, giomm_dep, gobject_dep, layer_shell_dep]
+ui_deps = [
+    core_dep,
+    contract_dep,
+    gtk_dep,
+    gtkmm_dep,
+    sigc_dep,
+    giomm_dep,
+    gobject_dep,
+    layer_shell_dep,
+]
 
 # The embedded icons (`data/icons/`, shared with the Rust host), compiled into the library. A new
 # icon is listed in `icons.gresource.xml`; a test checks that every file there is.

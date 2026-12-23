@@ -2,7 +2,6 @@
 #include "lunebar/ui/widgets.hpp"
 
 #include <gtk/gtk.h>
-#include <gtkmm/widget.h>
 
 #include <array>
 #include <format>
@@ -15,8 +14,9 @@ using contract::HostError;
 namespace {
 
 // The C constructors, on purpose: a gtkmm constructor (`Gtk::Label()`) registers a derived GType,
-// `gtkmm__GtkLabel`, which would show in `inspect`, in errors and to CSS type selectors. A widget
-// made here is wrapped by gtkmm when something asks for its wrapper.
+// `gtkmm__GtkLabel`, which would show in `inspect` and in errors (CSS is unaffected: it matches the
+// CSS name, which the derived type keeps). A widget made here is wrapped by gtkmm when something
+// asks for its wrapper. A bar window is the one gtkmm-built widget; nothing reports its type.
 struct Primitive {
     std::string_view name;
     GtkWidget* (*make)();
@@ -44,14 +44,6 @@ constexpr std::array kPrimitives = std::to_array<Primitive>({
 });
 
 } // namespace
-
-Gtk::Widget& wrapped(GtkWidget* widget) {
-    auto* const wrapper = Glib::wrap(widget);
-    if (wrapper == nullptr) {
-        throw HostError::failed("gtkmm is not initialized");
-    }
-    return *wrapper;
-}
 
 GtkWidget* make_widget(std::string_view type) {
     // GTK aborts when asked for a widget before it starts (no display, as in `--test` on CI).
