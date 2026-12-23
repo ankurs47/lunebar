@@ -1,6 +1,7 @@
 #include "lunebar/platform/soup_http_client.hpp"
 
 #include "lunebar/core/error.hpp"
+#include "lunebar/core/text.hpp"
 #include "lunebar/platform/gio_call.hpp"
 #include "lunebar/platform/glib_owned.hpp"
 
@@ -10,8 +11,6 @@
 #include <glibmm/bytes.h>
 #include <glibmm/error.h>
 
-#include <algorithm>
-#include <cctype>
 #include <format>
 #include <libsoup/soup.h>
 #include <memory>
@@ -21,10 +20,7 @@ namespace lunebar::platform {
 namespace {
 
 void collect_header(const char* name, const char* value, gpointer out) {
-    std::string key(name);
-    std::ranges::transform(key, key.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    static_cast<core::StringPairs*>(out)->emplace_back(std::move(key), value);
+    static_cast<core::StringPairs*>(out)->emplace_back(core::ascii_lower(name), value);
 }
 
 /// Hands a GIO-style result to a giomm slot, from a C API that wants a `GAsyncReadyCallback`.

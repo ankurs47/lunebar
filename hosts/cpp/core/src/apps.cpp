@@ -2,20 +2,11 @@
 
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/lookup.hpp"
-
-#include <algorithm>
-#include <cctype>
+#include "lunebar/core/text.hpp"
 
 namespace lunebar::core {
 
 namespace {
-
-bool same(std::string_view a, std::string_view b) {
-    return std::ranges::equal(a, b, [](char x, char y) {
-        return std::tolower(static_cast<unsigned char>(x)) ==
-               std::tolower(static_cast<unsigned char>(y));
-    });
-}
 
 std::string_view tail(std::string_view id) {
     const auto dot = id.rfind('.');
@@ -35,14 +26,17 @@ const AppEntry* find_app(const std::vector<AppEntry>& entries, std::string_view 
     if (const auto* exact = first([&](const AppEntry& e) { return e.id == app_id; })) {
         return exact;
     }
-    if (const auto* cased = first([&](const AppEntry& e) { return same(e.id, app_id); })) {
+    if (const auto* cased =
+            first([&](const AppEntry& e) { return equals_ignore_ascii_case(e.id, app_id); })) {
         return cased;
     }
-    if (const auto* by_class =
-            first([&](const AppEntry& e) { return e.wm_class && same(*e.wm_class, app_id); })) {
+    if (const auto* by_class = first([&](const AppEntry& e) {
+            return e.wm_class && equals_ignore_ascii_case(*e.wm_class, app_id);
+        })) {
         return by_class;
     }
-    return first([&](const AppEntry& e) { return same(tail(e.id), wanted_tail); });
+    return first(
+        [&](const AppEntry& e) { return equals_ignore_ascii_case(tail(e.id), wanted_tail); });
 }
 
 void AppIndex::fake(std::vector<AppEntry> entries) {

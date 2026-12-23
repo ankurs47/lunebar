@@ -1,5 +1,6 @@
 #include "lunebar/core/text.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
@@ -75,7 +76,21 @@ Decoded decode_at(std::string_view text, std::size_t i) noexcept {
     return {true, length};
 }
 
+constexpr char lower_of(char c) noexcept {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
 } // namespace
+
+std::string ascii_lower(std::string_view text) {
+    std::string out(text);
+    std::ranges::transform(out, out.begin(), lower_of);
+    return out;
+}
+
+bool equals_ignore_ascii_case(std::string_view a, std::string_view b) noexcept {
+    return std::ranges::equal(a, b, [](char x, char y) { return lower_of(x) == lower_of(y); });
+}
 
 bool is_valid_utf8(std::string_view text) noexcept {
     for (std::size_t i = 0; i < text.size();) {

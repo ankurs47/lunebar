@@ -14,6 +14,16 @@ TEST_CASE("normalize_path drops dot segments and repeated slashes", "[path]") {
     REQUIRE(normalize_path("") == "");
 }
 
+TEST_CASE("ASCII case folding leaves every other byte alone", "[text]") {
+    CHECK(ascii_lower("Content-TYPE: 7") == "content-type: 7");
+    CHECK(ascii_lower("\xC3\x89t\xC3\xA9") == "\xC3\x89t\xC3\xA9"); // not locale-dependent
+    CHECK(ascii_lower(std::string_view("A\0B", 3)) == std::string("a\0b", 3));
+    CHECK(equals_ignore_ascii_case("Org.Gnome.Files", "org.gnome.files"));
+    CHECK_FALSE(equals_ignore_ascii_case("abc", "abx"));
+    CHECK_FALSE(equals_ignore_ascii_case("abc", "ab"));
+    CHECK(equals_ignore_ascii_case("", ""));
+}
+
 TEST_CASE("percent_decode rejects malformed escapes", "[text]") {
     REQUIRE(percent_decode("/my%20cfg/a%2Fb").value() == "/my cfg/a/b");
     REQUIRE_FALSE(percent_decode("100%"));
