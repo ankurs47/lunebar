@@ -146,7 +146,9 @@ core::Task<Value> activated(std::shared_ptr<Backend> backend, std::string item) 
 core::Task<Value> menu_of(std::shared_ptr<Backend> backend, std::string item, int parent) {
     try {
         ValueArray entries;
-        for (const auto& entry : co_await backend->menu(std::move(item), parent)) {
+        // Not in the range-for's range: gcc 15 fails with an internal compiler error there.
+        const auto menu = co_await backend->menu(std::move(item), parent);
+        for (const auto& entry : menu) {
             entries.push_back(entry_value(entry));
         }
         co_return Value::array(std::move(entries));

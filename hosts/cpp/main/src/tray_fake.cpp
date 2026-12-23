@@ -100,7 +100,7 @@ Value TrayFake::take_requests() {
 }
 
 Value TrayFake::following() {
-    return Value(fake_->following());
+    return {fake_->following()};
 }
 
 } // namespace lunebar::app
