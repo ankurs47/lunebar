@@ -146,10 +146,22 @@ public:
                         std::move(action), std::move(outcome));
     }
 
-    void republish() { published_->publish(values_(backend_->snapshot())); }
+    void republish() {
+        published_->publish(values_(backend_->snapshot()));
+        if (after_update_) {
+            after_update_();
+        }
+    }
     /// As `republish`, but the fields stay pending until the backend's first snapshot: for an
     /// option that changes what the table publishes.
-    void refresh() { published_->refresh(values_(backend_->snapshot())); }
+    void refresh() {
+        published_->refresh(values_(backend_->snapshot()));
+        if (after_update_) {
+            after_update_();
+        }
+    }
+    /// Calls `after` after each republish: for a service whose values change with time as well.
+    void after_update(std::function<void()> after) { after_update_ = std::move(after); }
 
 private:
     static core::Task<contract::Value> run_held(std::optional<Lease> lease, std::string service,
@@ -184,6 +196,7 @@ private:
     std::shared_ptr<Backend> backend_;
     FollowOf follow_of_;
     Values values_;
+    std::function<void()> after_update_;
 };
 
 } // namespace lunebar::services
