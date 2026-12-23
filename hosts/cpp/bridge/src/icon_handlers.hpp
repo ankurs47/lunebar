@@ -22,6 +22,8 @@ public:
     contract::Value app_launch(std::string id, std::optional<std::string> action) override;
     core::Task<contract::Value> app_lookup(std::string app_id, std::stop_token stop) override;
 
+    [[nodiscard]] std::size_t waiting_count() const noexcept { return waiting_.size(); }
+
 private:
     [[nodiscard]] GtkImage* image(std::uint32_t id) const;
     void show_app(std::uint32_t id, GtkImage* image, std::string app_id);

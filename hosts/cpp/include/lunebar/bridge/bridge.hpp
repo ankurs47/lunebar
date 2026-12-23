@@ -160,6 +160,10 @@ public:
     /// token that was freed.
     [[nodiscard]] std::stop_token token_stop(contract::Token id) const;
 
+    /// How many images wait for the apps to be read so as to show an app's icon; for tests, like
+    /// the handle table's live count.
+    [[nodiscard]] std::size_t waiting_app_icons() const;
+
     /// Takes a handle that ended by itself out of the table and destroys it on the next turn of the
     /// main loop: it may be the call that is ending it.
     void retire(contract::HandleId id);

@@ -399,6 +399,17 @@ TEST_CASE("an app's icon is generic until the apps are read, then the entry's", 
     CHECK(f.image_icon() == "lunebar-alert-symbolic");
 }
 
+TEST_CASE("an app icon whose apps fail to read stops waiting", "[ui][icons]") {
+    Fixture f;
+    f.app_source.fail(core::Error::failed("no applications folder"));
+    f.import_ok("lunebar:/t/icon_app.js");
+    CHECK(f.bridge->waiting_app_icons() == 1);
+    f.settle();
+    // The image keeps the generic icon, and nothing is left waiting for a read that is over.
+    CHECK(f.image_icon() == "lunebar-app_generic-symbolic");
+    CHECK(f.bridge->waiting_app_icons() == 0);
+}
+
 TEST_CASE("a later show_icon replaces a pending app, and a freed image is left alone",
           "[ui][icons]") {
     Fixture replaced;

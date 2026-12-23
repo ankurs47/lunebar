@@ -40,6 +40,10 @@ std::shared_ptr<Bridge> Bridge::start(Options options) {
     return bridge;
 }
 
+std::size_t Bridge::waiting_app_icons() const {
+    return icon_handlers_ ? icon_handlers_->waiting_count() : 0;
+}
+
 void Bridge::install_host_functions() {
     host_ = std::make_unique<contract::EngineHost>(contract::ModuleLoader(options_.files),
                                                    report_uncaught);
