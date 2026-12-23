@@ -125,7 +125,9 @@ void State::activate(std::uint64_t id, bool focused) {
     if (found == nullptr) {
         return;
     }
-    const auto output = found->output;
+    // A reference: the loop sets flags, never `output`. (A copy trips gcc's -Wmaybe-uninitialized
+    // at -O3.)
+    const auto& output = found->output;
     for (auto& each : *workspaces_) {
         if (each.output == output) {
             each.is_active = each.id == id;
