@@ -3,6 +3,7 @@ core_sources = files(
     'src/assert.cpp',
     'src/bar_plan.cpp',
     'src/css_imports.cpp',
+    'src/environment.cpp',
     'src/error.cpp',
     'src/files.cpp',
     'src/frame_id.cpp',

@@ -11,6 +11,7 @@
 #include "lunebar/platform/posix_secret_files.hpp"
 #include "lunebar/platform/soup_http_client.hpp"
 #include "lunebar/platform/soup_websocket_client.hpp"
+#include "lunebar/services/compositor/compositor.hpp"
 #include "lunebar/services/registry.hpp"
 
 #include <filesystem>
@@ -55,6 +56,8 @@ public:
     [[nodiscard]] core::ThreadPool& pool() noexcept { return pool_; }
     [[nodiscard]] core::FileWatcher& watcher() noexcept { return watcher_; }
     [[nodiscard]] services::Registry& services() noexcept { return services_; }
+    /// The compositor, which starts with the bar (`start`) and until then has no backend.
+    [[nodiscard]] services::compositor::Compositor& compositor() noexcept { return *compositor_; }
     /// The JS layer and the CSS built into the binary.
     [[nodiscard]] static std::span<const contract::EmbeddedFile> embedded() noexcept;
 
@@ -81,6 +84,7 @@ private:
     core::AppIndex apps_;
     platform::GioAppLauncher launcher_;
     services::Registry services_;
+    std::shared_ptr<services::compositor::Compositor> compositor_;
     platform::dbus::Buses buses_;
 };
 

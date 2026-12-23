@@ -6,6 +6,7 @@ main_sources = files(
     'src/battery_fake.cpp',
     'src/brightness_fake.cpp',
     'src/bluetooth_fake.cpp',
+    'src/compositor_fake.cpp',
     'src/environment.cpp',
     'src/fake_bus.cpp',
     'src/fake_http.cpp',

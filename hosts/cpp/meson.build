@@ -102,6 +102,7 @@ if get_option('tests')
         'core/tests/bar_plan_test.cpp',
         'core/tests/core_test.cpp',
         'core/tests/css_imports_test.cpp',
+        'core/tests/environment_test.cpp',
         'core/tests/text_path_test.cpp',
         'core/tests/files_test.cpp',
         'core/tests/frame_id_test.cpp',
@@ -193,6 +194,7 @@ if get_option('tests')
         'main/src/battery_fake.cpp',
         'main/src/bluetooth_fake.cpp',
         'main/src/brightness_fake.cpp',
+        'main/src/compositor_fake.cpp',
         'main/src/location_fake.cpp',
         'main/src/media_fake.cpp',
         'main/src/network_fake.cpp',
@@ -204,6 +206,7 @@ if get_option('tests')
         'main/tests/battery_fake_test.cpp',
         'main/tests/bluetooth_fake_test.cpp',
         'main/tests/brightness_fake_test.cpp',
+        'main/tests/compositor_fake_test.cpp',
         'main/tests/location_fake_test.cpp',
         'main/tests/media_fake_test.cpp',
         'main/tests/network_fake_test.cpp',
@@ -235,6 +238,8 @@ if get_option('tests')
         'services/tests/brightness_displays_test.cpp',
         'services/tests/brightness_service_test.cpp',
         'services/tests/caps_test.cpp',
+        'services/tests/compositor_start_test.cpp',
+        'services/tests/compositor_test.cpp',
         'services/tests/feeds_test.cpp',
         'services/tests/location_geoclue_test.cpp',
         'services/tests/location_locator_test.cpp',
@@ -290,6 +295,7 @@ if get_option('tests')
         'platform/tests/platform_test.cpp',
         'platform/tests/dbus_host_test.cpp',
         'platform/tests/dbus_test.cpp',
+        'platform/tests/wayland_test.cpp',
         'platform/tests/dbus_variant_test.cpp',
         'platform/tests/fake_object_test.cpp',
         'platform/tests/fake_server_test.cpp',
@@ -355,6 +361,8 @@ if get_option('tests')
             '--allow-system', 'pulse/',
             # TSan's annotations for a handoff through GLib, which TSan can't see into.
             '--allow-system', 'sanitizer/',
+            # Protocols GTK doesn't bind, on GDK's Wayland connection.
+            '--allow-system', 'wayland-client',
             # D-Bus values cross as JSON.
             '--allow-system', 'nlohmann/',
             # POSIX: a secret file is checked on the descriptor it is read from.

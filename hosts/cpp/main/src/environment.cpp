@@ -7,6 +7,7 @@
 #include "lunebar/services/battery/service.hpp"
 #include "lunebar/services/bluetooth/service.hpp"
 #include "lunebar/services/brightness/service.hpp"
+#include "lunebar/services/compositor/service.hpp"
 #include "lunebar/services/location/service.hpp"
 #include "lunebar/services/media/service.hpp"
 #include "lunebar/services/network/service.hpp"
@@ -77,6 +78,10 @@ Environment::Environment(const Settings& settings)
     if (settings.keyring) {
         keyring_.emplace(scheduler_);
     }
+    // The real backend is chosen when the bar starts the compositor; `--test` fakes this one.
+    compositor_ = std::make_shared<services::compositor::Compositor>(
+        std::make_shared<services::compositor::NoBackend>());
+    services_.add_always_on(services::compositor::CompositorService::make(compositor_));
     services_.add(services::battery::spec(scheduler_));
     services_.add(services::audio::spec(scheduler_));
     services_.add(services::bluetooth::spec(scheduler_));

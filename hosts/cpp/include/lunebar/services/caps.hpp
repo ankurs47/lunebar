@@ -5,8 +5,11 @@
 #include <array>
 #include <bitset>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace lunebar::services {
 
@@ -47,7 +50,25 @@ inline constexpr std::array kAllCaps = {
 /// `bar.caps`. Nothing holds until a backend says so.
 class Caps {
 public:
+    Caps() = default;
+    Caps(std::initializer_list<Cap> caps) {
+        for (const Cap cap : caps) {
+            bits_.set(index(cap));
+        }
+    }
+
     [[nodiscard]] bool has(Cap cap) const noexcept { return bits_.test(index(cap)); }
+    [[nodiscard]] Caps united_with(const Caps& other) const noexcept {
+        Caps copy = *this;
+        copy.bits_ |= other.bits_;
+        return copy;
+    }
+    /// The capabilities not in the set, in the table's order.
+    [[nodiscard]] std::vector<Cap> missing() const;
+    /// The set with `LUNEBAR_CAPS` applied: a comma-separated list of `-name`, each turning a
+    /// capability off. It can only remove; anything else is a problem, returned to be logged.
+    struct Restricted;
+    [[nodiscard]] Restricted restricted_by(std::string_view spec) const;
     [[nodiscard]] Caps with(Cap cap) const noexcept {
         Caps copy = *this;
         copy.bits_.set(index(cap));
@@ -70,6 +91,11 @@ private:
     }
 
     std::bitset<kAllCaps.size()> bits_;
+};
+
+struct Caps::Restricted {
+    Caps caps;
+    std::vector<std::string> problems;
 };
 
 } // namespace lunebar::services

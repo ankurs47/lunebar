@@ -4,7 +4,6 @@
 #include "lunebar/core/files.hpp"
 #include "lunebar/core/log.hpp"
 
-#include <cstdlib>
 #include <system_error>
 
 namespace lunebar::services::location {
@@ -30,14 +29,7 @@ std::optional<std::string> read_table(const std::filesystem::path& file) {
 
 } // namespace
 
-Environment process_environment() {
-    return [](std::string_view name) -> std::optional<std::string> {
-        const auto* const value = std::getenv(std::string(name).c_str());
-        return value != nullptr ? std::optional<std::string>(value) : std::nullopt;
-    };
-}
-
-std::optional<std::string> local_zone(const Environment& environment,
+std::optional<std::string> local_zone(const core::Environment& environment,
                                       const std::filesystem::path& localtime) {
     if (const auto zone = environment("TZ"); zone && !zone->empty()) {
         return named(*zone);
@@ -51,7 +43,7 @@ std::optional<std::string> local_zone(const Environment& environment,
     return named(target.string());
 }
 
-std::filesystem::path tzdata_dir(const Environment& environment) {
+std::filesystem::path tzdata_dir(const core::Environment& environment) {
     const auto dir = environment("TZDIR");
     return dir && !dir->empty() ? std::filesystem::path(*dir) : "/usr/share/zoneinfo";
 }

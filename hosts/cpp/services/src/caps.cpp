@@ -1,6 +1,9 @@
 #include "lunebar/services/caps.hpp"
 
 #include <algorithm>
+#include <format>
+#include <iterator>
+#include <ranges>
 #include <utility>
 
 namespace lunebar::services {
@@ -48,6 +51,45 @@ std::string_view name_of(Cap cap) noexcept {
 std::optional<Cap> cap_named(std::string_view name) noexcept {
     const auto* const found = std::ranges::find(kAllCaps, name, name_of);
     return found != kAllCaps.end() ? std::optional(*found) : std::nullopt;
+}
+
+std::vector<Cap> Caps::missing() const {
+    std::vector<Cap> absent;
+    std::ranges::copy_if(kAllCaps, std::back_inserter(absent),
+                         [this](Cap cap) { return !has(cap); });
+    return absent;
+}
+
+namespace {
+
+std::string_view trimmed(std::string_view text) {
+    constexpr std::string_view space = " \t";
+    const auto first = text.find_first_not_of(space);
+    return first == std::string_view::npos
+               ? std::string_view()
+               : text.substr(first, text.find_last_not_of(space) - first + 1);
+}
+
+} // namespace
+
+Caps::Restricted Caps::restricted_by(std::string_view spec) const {
+    Restricted result{.caps = *this, .problems = {}};
+    for (const auto part : std::views::split(spec, ',')) {
+        const auto item = trimmed(std::string_view(part));
+        if (item.empty()) {
+            continue;
+        }
+        if (!item.starts_with('-')) {
+            result.problems.push_back(std::format(
+                "LUNEBAR_CAPS: {}: capabilities can only be removed (-{})", item, item));
+        } else if (const auto cap = cap_named(item.substr(1))) {
+            result.caps = result.caps.without(*cap);
+        } else {
+            result.problems.push_back(
+                std::format("LUNEBAR_CAPS: unknown capability {}", item.substr(1)));
+        }
+    }
+    return result;
 }
 
 contract::Value Caps::to_value() const {
