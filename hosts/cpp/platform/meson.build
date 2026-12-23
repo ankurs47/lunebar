@@ -4,6 +4,15 @@ platform_sources = files(
     'src/gio_file_watcher.cpp',
     'src/gio_process_executor.cpp',
     'src/gio_socket_connector.cpp',
+    'src/dbus/bus.cpp',
+    'src/dbus/call.cpp',
+    'src/dbus/introspection.cpp',
+    'src/dbus/json_proxy.cpp',
+    'src/dbus/names.cpp',
+    'src/dbus/objects.cpp',
+    'src/dbus/properties.cpp',
+    'src/dbus/variant.cpp',
+    'src/dbus/watched_proxy.cpp',
     'src/glib_scheduler.cpp',
     'src/libsecret_keyring.cpp',
     'src/posix_secret_files.cpp',
@@ -23,7 +32,10 @@ soup_dep = dependency('libsoup-3.0', include_type: 'system')
 
 secret_dep = dependency('libsecret-1', include_type: 'system')
 
-platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep, soup_dep, secret_dep]
+# D-Bus values cross to JS as JSON, in both directions.
+json_dep = dependency('nlohmann_json', include_type: 'system', default_options: wrap_opts)
+
+platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep, soup_dep, secret_dep, json_dep]
 
 platform_lib = static_library(
     'lunebar_platform',

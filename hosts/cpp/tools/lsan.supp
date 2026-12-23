@@ -1,0 +1,7 @@
+# GIO's async init of a GDBusProxy leaves 8 bytes (two small calloc'd blocks, in unnamed libgio
+# frames) that nothing frees when the proxy is made for a name with no owner, whatever the caller
+# drops: the proxy itself is released.
+# LSan matches any frame of the stack, and the libgio frames have no symbols to name, so the one
+# frame that can be named is giomm's constructor. That also hides a proxy's other allocations if
+# one leaks; the proxy tests check the proxy is freed with a weak pointer instead.
+leak:Gio::DBus::Proxy::Proxy

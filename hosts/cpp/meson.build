@@ -227,7 +227,11 @@ if get_option('tests')
     platform_test_exe = executable(
         'platform_test',
         'platform/tests/platform_test.cpp',
-        include_directories: lunebar_inc,
+        'platform/tests/dbus_host_test.cpp',
+        'platform/tests/dbus_test.cpp',
+        'platform/tests/dbus_variant_test.cpp',
+        'platform/tests/private_bus.cpp',
+        include_directories: [lunebar_inc, include_directories('platform/tests')],
         dependencies: [platform_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
@@ -235,7 +239,10 @@ if get_option('tests')
     test(
         'platform_tests',
         platform_test_exe,
-        env: {'TSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/tsan.supp'},
+        env: {
+            'TSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/tsan.supp',
+            'LSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/lsan.supp',
+        },
     )
 
     python3 = find_program('python3')
@@ -282,6 +289,8 @@ if get_option('tests')
             '--allow-system', 'sigc++',
             '--allow-system', 'libsoup',
             '--allow-system', 'libsecret',
+            # D-Bus values cross as JSON.
+            '--allow-system', 'nlohmann/',
             # POSIX: a secret file is checked on the descriptor it is read from.
             '--allow-system', 'fcntl.h',
             '--allow-system', 'sys/stat.h',
@@ -341,8 +350,9 @@ if get_option('tests')
             meson.current_source_dir() / 'ui/src',
         ],
     )
-    # `bridge` is the host's side of the protocol: `core`, `contract` and `ui` (so GTK, which
-    # `ui` brings), and no engine or QuickJS (a header of its own folder is fine).
+    # `bridge` is the host's side of the protocol: `core`, `contract`, `platform` (the D-Bus
+    # handles) and `ui` (so GTK, which `ui` brings), and no engine or QuickJS (a header of its own
+    # folder is fine).
     test(
         'bridge_layer_check',
         python3,
@@ -353,12 +363,14 @@ if get_option('tests')
             '--allow', 'lunebar/contract/',
             '--allow', 'lunebar/bridge/',
             '--allow', 'lunebar/pick/',
+            '--allow', 'lunebar/platform/',
             '--allow', 'lunebar/services/',
             '--allow', 'lunebar/ui/',
             '--allow-system', 'glib',
             '--allow-system', 'gio',
             '--allow-system', 'gtk',
             '--allow-system', 'gdk',
+            '--allow-system', 'nlohmann/',
             meson.current_source_dir() / 'include/lunebar/bridge',
             meson.current_source_dir() / 'bridge/src',
         ],
