@@ -26,6 +26,12 @@ namespace lunebar::app {
 using BridgeFactory = std::move_only_function<std::shared_ptr<bridge::Bridge>(
     std::move_only_function<void(bridge::Registrar&)>)>;
 
+/// A bar on an output, for `lunebar msg outputs`.
+struct BarState {
+    std::string name;
+    bool visible = true;
+};
+
 /// The running bar (`docs/design/architecture.md`, "Reload and errors"): the bar windows and the
 /// JS runtimes that fill them. A config change loads the config in a new runtime; if it loads, the
 /// bars swap to it and the old runtime is shut down, else the old one keeps running. The windows
@@ -71,6 +77,9 @@ public:
     [[nodiscard]] std::expected<void, std::string>
     hide_bars(core::HideAction action, std::optional<std::string_view> name,
               std::optional<std::string_view> output);
+
+    /// The bars on the output `connector`, by name, and whether `msg bar` leaves them shown.
+    [[nodiscard]] std::vector<BarState> bars_on(std::string_view connector) const;
 
     // What a runtime's host functions do (`AppHandlers`).
     /// Which role `runtime` has; none for one that was shut down.

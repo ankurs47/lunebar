@@ -1,4 +1,5 @@
 #include "lunebar/app/app.hpp"
+#include "lunebar/app/commands.hpp"
 #include "lunebar/core/error.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
 #include "lunebar/platform/dbus/bus.hpp"
@@ -16,6 +17,7 @@
 #include <deque>
 #include <sstream>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 using namespace lunebar;
@@ -337,4 +339,173 @@ TEST_CASE("hiding a bar tells the runtime, and showing it again does too", "[app
     const auto none = f.app->hide_bars(core::HideAction::Hide, "top", std::nullopt);
     REQUIRE_FALSE(none);
     CHECK(none.error() == "no bar named 'top'; bars: main");
+}
+
+namespace {
+
+struct Asked {
+    std::optional<app::ipc::Reply> reply;
+    bool cancelled = false;
+};
+
+struct Commanded {
+    Fixture f;
+    app::Commands commands;
+    core::TaskScope scope;
+
+    Commanded()
+        : commands(f.scheduler, *f.app,
+                   {.version = "1.2.3",
+                    .config_dir = "/c",
+                    .socket = "/s",
+                    .log_level = "info",
+                    .backend = [] { return std::string("sway"); },
+                    .caps = [] { return std::vector<std::string>{"blur", "workspaces"}; },
+                    .services =
+                        [] {
+                            return Value(contract::ValueArray{
+                                contract::ValueObject{{"name", Value("clock")}}});
+                        }}) {}
+
+    std::shared_ptr<Asked> ask(std::string command, app::ipc::Json args = app::ipc::Json::array(),
+                               app::ipc::Json options = app::ipc::Json::object()) {
+        auto asked = std::make_shared<Asked>();
+        auto request = app::ipc::Request::of(std::move(command), std::move(args));
+        request.options = std::move(options);
+        scope.spawn(
+            [](std::stop_token stop, app::Commands* commands, app::ipc::Request request,
+               std::shared_ptr<Asked> out) -> core::Task<void> {
+                try {
+                    out->reply = co_await commands->answer(std::move(request), stop);
+                } catch (const core::Error&) {
+                    out->cancelled = true;
+                }
+            },
+            &commands, std::move(request), asked);
+        f.scheduler.run_until_idle();
+        return asked;
+    }
+};
+
+} // namespace
+
+TEST_CASE("an unknown command is refused by name", "[app][commands]") {
+    Commanded c;
+    const auto asked = c.ask("frobnicate");
+    REQUIRE(asked->reply);
+    CHECK(asked->reply->error() == "unknown command 'frobnicate'");
+}
+
+TEST_CASE("info tells what the bar runs on", "[app][commands]") {
+    Commanded c;
+    const auto asked = c.ask("info");
+    REQUIRE(asked->reply);
+    const auto info = **asked->reply;
+    CHECK(info["version"] == "1.2.3");
+    CHECK(info["pid"] == getpid());
+    CHECK(info["uptime_s"] == 0);
+    CHECK(info["config_dir"] == "/c");
+    CHECK(info["socket"] == "/s");
+    CHECK(info["backend"] == "sway");
+    CHECK(info["caps"] == app::ipc::Json::array({"blur", "workspaces"}));
+    CHECK(info["log_level"] == "info");
+}
+
+TEST_CASE("quit sets the flag the embedder quits on", "[app][commands]") {
+    Commanded c;
+    CHECK_FALSE(c.commands.quitting());
+    const auto asked = c.ask("quit");
+    REQUIRE(asked->reply);
+    CHECK(**asked->reply == app::ipc::Json());
+    CHECK(c.commands.quitting());
+}
+
+TEST_CASE("services are what the registry describes", "[app][commands]") {
+    Commanded c;
+    const auto asked = c.ask("services");
+    REQUIRE(asked->reply);
+    CHECK(**asked->reply == app::ipc::Json::parse(R"([{"name":"clock"}])"));
+}
+
+TEST_CASE("outputs list their bars and whether they show", "[app][commands]") {
+    Commanded c;
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    c.f.app->start_first_runtime();
+    const auto shown = c.ask("outputs");
+    REQUIRE(shown->reply);
+    const auto& outputs = **shown->reply;
+    REQUIRE(outputs.is_array());
+    REQUIRE_FALSE(outputs.empty());
+    CHECK(outputs[0]["bars"][0] == app::ipc::Json::parse(R"({"name":"main","visible":true})"));
+    REQUIRE(c.ask("bar", {"hide", "main"})->reply->has_value());
+    CHECK((**c.ask("outputs")->reply)[0]["bars"][0]["visible"] == false);
+}
+
+TEST_CASE("bar refuses what is no action or no bar", "[app][commands]") {
+    Commanded c;
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    c.f.app->start_first_runtime();
+    CHECK(c.ask("bar", {"vanish"})->reply->error() == "bar: show, hide or toggle");
+    CHECK(c.ask("bar", {"hide", "top"})->reply->error() == "no bar named 'top'; bars: main");
+    CHECK(c.ask("bar", {"hide", 3})->reply->error() == "bar: not a word");
+    CHECK(c.ask("bar", {"hide"}, {{"output", 4}})->reply->error() ==
+          "bar: --output is a connector name");
+}
+
+TEST_CASE("call lists the handlers, and refuses a name nobody took", "[app][commands]") {
+    Commanded c;
+    CHECK(c.ask("call")->reply->error() == "no config is running");
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    c.f.app->start_first_runtime();
+    CHECK(**c.ask("call")->reply == app::ipc::Json::array());
+    CHECK(c.ask("call", {3})->reply->error() == "call: the handler's name is a string");
+    CHECK(c.ask("call", {"vpn"})->reply->error().contains("no handler named 'vpn'"));
+    CHECK(c.ask("open", {"clock"})->reply->error() ==
+          "'open' has no answer in this config's runtime");
+}
+
+TEST_CASE("reload answers once the load finished", "[app][commands]") {
+    Commanded c;
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    c.f.app->start_first_runtime();
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    const auto asked = c.ask("reload");
+    CHECK_FALSE(asked->reply);
+    c.commands.reloaded({});
+    c.f.scheduler.run_until_idle();
+    REQUIRE(asked->reply);
+    CHECK(asked->reply->has_value());
+    const auto failed = c.ask("reload");
+    c.commands.reloaded(std::unexpected(std::string("init.js: SyntaxError")));
+    c.f.scheduler.run_until_idle();
+    REQUIRE(failed->reply);
+    CHECK(failed->reply->error() == "init.js: SyntaxError");
+}
+
+TEST_CASE("a command that needs the config waits for a reload in progress", "[app][commands]") {
+    Commanded c;
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    c.f.app->start_first_runtime();
+    // The second boot never reports: the reload stays in progress.
+    c.f.boots.emplace_back(kBars);
+    c.f.app->reload();
+    REQUIRE(c.f.app->is_reloading());
+    const auto asked = c.ask("bar", {"hide"});
+    CHECK_FALSE(asked->reply);
+    c.commands.reloaded({});
+    c.f.scheduler.run_until_idle();
+    REQUIRE(asked->reply);
+}
+
+TEST_CASE("a cancelled command stops waiting for a reload", "[app][commands]") {
+    Commanded c;
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    c.f.app->start_first_runtime();
+    c.f.boots.emplace_back(kBars);
+    c.f.app->reload();
+    const auto asked = c.ask("reload");
+    c.scope.request_stop();
+    c.f.scheduler.run_until_idle();
+    CHECK(asked->cancelled);
+    c.commands.reloaded({});
 }
