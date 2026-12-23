@@ -18,9 +18,14 @@ core::Task<void> discard(std::shared_ptr<ProfileCalls> calls, std::string profil
     }
 }
 
+// gcc 16 reports the coroutine frame's slot for the awaited pair as maybe uninitialized where the
+// frame is destroyed, on every path that rethrows; it is set before anything can throw.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
 core::Task<void> join_new(std::shared_ptr<ProfileCalls> calls, AllSettings settings,
                           WaitActive wait) {
-    // Named first: gcc reports the structured binding of an awaited temporary as uninitialized.
     auto added = co_await calls->add_and_activate(std::move(settings));
     auto [profile, active] = std::move(added);
     std::exception_ptr failure;
@@ -35,6 +40,9 @@ core::Task<void> join_new(std::shared_ptr<ProfileCalls> calls, AllSettings setti
         std::rethrow_exception(failure);
     }
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 } // namespace
 
