@@ -96,6 +96,7 @@ services_sources = files(
     'src/tray/icons.cpp',
     'src/tray/layout.cpp',
     'src/tray/registry.cpp',
+    'src/tray/watcher.cpp',
 )
 
 # `services` is what the built-in services share: the values each publishes to the runtimes

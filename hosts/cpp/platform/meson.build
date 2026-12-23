@@ -6,6 +6,7 @@ platform_sources = files(
     'src/gio_socket_connector.cpp',
     'src/dbus/bus.cpp',
     'src/dbus/call.cpp',
+    'src/dbus/exported.cpp',
     'src/dbus/introspection.cpp',
     'src/dbus/json_proxy.cpp',
     'src/dbus/names.cpp',
