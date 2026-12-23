@@ -1,4 +1,4 @@
-#include "private_bus.hpp"
+#include "lunebar/fakes/private_bus.hpp"
 
 #include "lunebar/core/log.hpp"
 
@@ -11,7 +11,7 @@
 
 #include <map>
 
-namespace lunebar::testing {
+namespace lunebar::fakes {
 
 namespace {
 
@@ -120,6 +120,7 @@ FakeService::FakeService(platform::dbus::Connection connection)
     : connection_(std::move(connection)) {
     const auto node = Gio::DBus::NodeInfo::create_for_xml(kXml);
     const auto count = count_;
+    const auto server = server_;
     const auto conn = connection_;
     // The registration points into the vtable, so it lives as long as the registration does.
     vtable_ = std::make_unique<Gio::DBus::InterfaceVTable>(
@@ -129,12 +130,12 @@ FakeService::FakeService(platform::dbus::Connection connection)
                const Glib::RefPtr<Gio::DBus::MethodInvocation>& invocation) {
             answer(conn, method, params, invocation);
         },
-        [count](Glib::VariantBase& property, const platform::dbus::Connection&,
-                const Glib::ustring&, const Glib::ustring&, const Glib::ustring&,
-                const Glib::ustring& name) {
+        [count, server](Glib::VariantBase& property, const platform::dbus::Connection&,
+                        const Glib::ustring&, const Glib::ustring&, const Glib::ustring&,
+                        const Glib::ustring& name) {
             property = name == "Count"
                            ? Glib::VariantBase(Glib::Variant<std::uint32_t>::create(*count))
-                           : Glib::VariantBase(Glib::Variant<Glib::ustring>::create("test"));
+                           : Glib::VariantBase(Glib::Variant<Glib::ustring>::create(*server));
         },
         [count, conn](const platform::dbus::Connection&, const Glib::ustring&, const Glib::ustring&,
                       const Glib::ustring&, const Glib::ustring&, const Glib::VariantBase& value) {
@@ -177,4 +178,4 @@ void FakeService::set_count(std::uint32_t count) {
     announce_count(connection_, count);
 }
 
-} // namespace lunebar::testing
+} // namespace lunebar::fakes

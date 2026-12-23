@@ -200,27 +200,33 @@ Value TestHost::ws_push(std::string /*text*/) {
 Value TestHost::ws_close(std::uint32_t /*code*/) {
     throw unsupported("ws_close");
 }
-Value TestHost::dbus_own(bool /*owned*/) {
-    throw unsupported("dbus_own");
+Value TestHost::dbus_own(bool owned) {
+    bus_.own(owned);
+    return {};
 }
-Value TestHost::dbus_count(std::uint32_t /*count*/) {
-    throw unsupported("dbus_count");
+Value TestHost::dbus_count(std::uint32_t count) {
+    bus_.count(count);
+    return {};
 }
-Value TestHost::dbus_server(std::string /*name*/) {
-    throw unsupported("dbus_server");
+Value TestHost::dbus_server(std::string name) {
+    bus_.server(std::move(name));
+    return {};
 }
-Value TestHost::dbus_object(std::string /*path*/, std::string /*xml*/) {
-    throw unsupported("dbus_object");
+Value TestHost::dbus_object(std::string path, std::string xml) {
+    bus_.object(path, xml);
+    return {};
 }
-Value TestHost::dbus_reply(std::string /*path*/, std::string /*method*/, std::string /*text*/) {
-    throw unsupported("dbus_reply");
+Value TestHost::dbus_reply(std::string path, std::string method, std::string text) {
+    bus_.reply(path, method, text);
+    return {};
 }
-Value TestHost::dbus_property(std::string /*path*/, std::string /*name*/, std::string /*text*/,
-                              bool /*invalidate*/) {
-    throw unsupported("dbus_property");
+Value TestHost::dbus_property(std::string path, std::string name, std::string text,
+                              bool invalidate) {
+    bus_.property(path, name, text, invalidate);
+    return {};
 }
-Value TestHost::dbus_calls(std::string /*path*/) {
-    throw unsupported("dbus_calls");
+Value TestHost::dbus_calls(std::string path) {
+    return bus_.calls(path);
 }
 
 core::Task<Value> TestHost::ipc_call(std::string /*name*/, contract::ValueArray /*args*/,
@@ -234,8 +240,7 @@ core::Task<Value> TestHost::ipc_run(std::string /*command*/, contract::ValueArra
     co_return Value();
 }
 core::Task<Value> TestHost::dbus_service(std::stop_token /*stop*/) {
-    throw unsupported("dbus_service");
-    co_return Value();
+    co_return bus_.start(bridge_.buses());
 }
 std::unique_ptr<contract::Resource> TestHost::serve(std::string /*path*/,
                                                     contract::bindings::EventEmitter /*events*/) {

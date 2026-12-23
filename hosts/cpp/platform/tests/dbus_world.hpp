@@ -1,10 +1,10 @@
 #pragma once
 
 #include "lunebar/core/task.hpp"
+#include "lunebar/fakes/private_bus.hpp"
 #include "lunebar/platform/dbus/call.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 
-#include "private_bus.hpp"
 #include "test_context.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -14,7 +14,7 @@
 namespace lunebar::testing {
 
 inline platform::dbus::Object test_object() {
-    return {.name = kName, .path = kPath, .iface = kName};
+    return {.name = fakes::kName, .path = fakes::kPath, .iface = fakes::kName};
 }
 
 template <typename T> struct Outcome {
@@ -48,7 +48,7 @@ struct World {
     TestContext loop;
     platform::GlibScheduler scheduler{loop.get()};
     core::TaskScope scope;
-    std::optional<PrivateBus> bus = PrivateBus::start();
+    std::optional<fakes::PrivateBus> bus = fakes::PrivateBus::start();
 
     template <typename T> Outcome<T> wait(core::Task<T> task) {
         Outcome<T> outcome;
