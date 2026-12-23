@@ -4,6 +4,7 @@
 #include "lunebar/platform/dbus/variant.hpp"
 
 #include <map>
+#include <optional>
 #include <string>
 
 namespace lunebar::platform::dbus {
@@ -12,8 +13,32 @@ namespace lunebar::platform::dbus {
 /// and send the value inside one more (tuned-ppd's `ActiveProfile` is `<<'balanced'>>`).
 [[nodiscard]] Glib::VariantBase unboxed(Glib::VariantBase value);
 
+/// A daemon's properties by name.
+using Properties = std::map<std::string, Glib::VariantBase>;
+
 /// Every cached property of the proxy, unboxed; none for a name without an owner.
-[[nodiscard]] std::map<std::string, Glib::VariantBase> cached_all(const Gio::DBus::Proxy& proxy);
+[[nodiscard]] Properties cached_all(const Gio::DBus::Proxy& proxy);
+
+/// The property `name` as a `T`: none when it is not there or has another type.
+template <typename T>
+[[nodiscard]] std::optional<T> property_as(const Properties& properties, const std::string& name) {
+    const auto found = properties.find(name);
+    if (found == properties.end() || !found->second ||
+        !found->second.is_of_type(Glib::Variant<T>::variant_type())) {
+        return std::nullopt;
+    }
+    return Glib::VariantBase::cast_dynamic<Glib::Variant<T>>(found->second).get();
+}
+
+/// The text of the property `name`; none when it is empty too, which daemons use for "unknown".
+[[nodiscard]] inline std::optional<std::string> property_text(const Properties& properties,
+                                                              const std::string& name) {
+    const auto found = property_as<Glib::ustring>(properties, name);
+    if (!found || found->empty()) {
+        return std::nullopt;
+    }
+    return std::string(*found);
+}
 
 /// `cached_all` as a JSON object.
 [[nodiscard]] Json cached_json(const Gio::DBus::Proxy& proxy);
