@@ -1146,6 +1146,8 @@ TEST_CASE("a websocket keeps a NUL in a message, and closes on one over its limi
     REQUIRE(loop.pump([&socket] { return socket.ended.has_value(); }));
     CHECK(socket.ended->has_value());
     CHECK(socket.messages.size() == 1);
+    // Let the server side see the close too, or its connection is still held at exit.
+    loop.pump_for(100ms);
 }
 
 TEST_CASE("a websocket that cannot connect says why, and a destroyed one reports nothing",
