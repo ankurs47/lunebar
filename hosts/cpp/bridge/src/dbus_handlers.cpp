@@ -162,12 +162,18 @@ void report_tree(const Events& events, std::expected<std::string, pick::Failure>
 
 core::Task<void> pick_tree(std::stop_token stop, std::weak_ptr<ObjectsState> weak,
                            std::uint64_t number, Json tree) {
-    const auto state = weak.lock();
-    if (!state) {
+    core::ThreadPool* pool = nullptr;
+    core::Scheduler* scheduler = nullptr;
+    std::string program;
+    Events events;
+    if (const auto state = weak.lock()) {
+        pool = state->pool;
+        scheduler = state->scheduler;
+        program = *state->program;
+        events = state->events;
+    } else {
         co_return;
     }
-    const auto [pool, scheduler, program, events] =
-        std::tuple(state->pool, state->scheduler, *state->program, state->events);
     auto picked = co_await pool->run(*scheduler, std::move(stop), [program, text = tree.dump()] {
         return pick::apply(program, text);
     });
