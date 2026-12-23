@@ -23,6 +23,9 @@ platform_sources = files(
     'src/soup_http_client.cpp',
     'src/soup_message.cpp',
     'src/soup_websocket_client.cpp',
+    'src/wayland/globals.cpp',
+    'src/wayland/queue.cpp',
+    'src/wayland/registry.cpp',
 )
 
 # `platform` is the GLib/GIO glue: it implements `core` interfaces on glibmm/giomm and adds
@@ -39,6 +42,9 @@ secret_dep = dependency('libsecret-1', include_type: 'system')
 pulse_dep = dependency('libpulse', include_type: 'system')
 pulse_glib_dep = dependency('libpulse-mainloop-glib', include_type: 'system')
 
+# Protocols GTK doesn't bind, on GDK's own Wayland connection.
+wayland_dep = dependency('wayland-client', include_type: 'system')
+
 # D-Bus values cross to JS as JSON, in both directions.
 json_dep = dependency('nlohmann_json', include_type: 'system', default_options: wrap_opts)
 
@@ -51,6 +57,7 @@ platform_deps = [
     secret_dep,
     pulse_dep,
     pulse_glib_dep,
+    wayland_dep,
     json_dep,
 ]
 

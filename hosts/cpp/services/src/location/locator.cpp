@@ -11,7 +11,7 @@ namespace lunebar::services::location {
 using namespace std::chrono_literals;
 
 Settings Settings::system() {
-    const auto environment = process_environment();
+    const auto environment = core::process_environment();
     std::string localtime = "/etc/localtime";
     return {.bus = platform::dbus::Bus::system(),
             .zone = [environment, localtime] { return local_zone(environment, localtime); },

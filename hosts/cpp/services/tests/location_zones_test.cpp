@@ -25,7 +25,7 @@ bool near(const std::optional<Coordinates>& found, double latitude, double longi
            found->longitude == Approx(longitude).margin(1e-3);
 }
 
-Environment environment(std::map<std::string, std::string> variables) {
+core::Environment environment(std::map<std::string, std::string> variables) {
     return [variables = std::move(variables)](std::string_view name) -> std::optional<std::string> {
         const auto found = variables.find(std::string(name));
         return found != variables.end() ? std::optional(found->second) : std::nullopt;
