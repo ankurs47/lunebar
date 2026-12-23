@@ -155,8 +155,9 @@ core::Task<std::pair<std::uint32_t, std::uint32_t>> Ddc::read(std::uint32_t bus,
 }
 
 core::Task<void> Ddc::write(std::uint32_t bus, std::uint32_t raw, std::stop_token stop) const {
-    (void)co_await run(on_bus(bus, {"setvcp", "10", std::to_string(raw), "--noverify"}),
-                       kCallTimeout, std::move(stop));
+    // Named first: gcc 15 can't gimplify a braced list that lives inside a `co_await`.
+    auto command = on_bus(bus, {"setvcp", "10", std::to_string(raw), "--noverify"});
+    (void)co_await run(std::move(command), kCallTimeout, std::move(stop));
 }
 
 } // namespace lunebar::services::brightness
