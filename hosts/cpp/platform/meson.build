@@ -1,5 +1,6 @@
 platform_sources = files(
     'src/gio_error.cpp',
+    'src/gio_apps.cpp',
     'src/gio_file_watcher.cpp',
     'src/gio_process_executor.cpp',
     'src/gio_socket_connector.cpp',
