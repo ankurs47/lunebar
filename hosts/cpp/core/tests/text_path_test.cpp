@@ -8,10 +8,10 @@ using namespace lunebar::core;
 TEST_CASE("normalize_path drops dot segments and repeated slashes", "[path]") {
     REQUIRE(normalize_path("/home/u/./x/../init.js") == "/home/u/init.js");
     REQUIRE(normalize_path("//a///b/") == "/a/b");
-    REQUIRE(normalize_path("a/b/../../..") == "");
+    REQUIRE(normalize_path("a/b/../../..").empty());
     REQUIRE(normalize_path("/../a") == "/a");
     REQUIRE(normalize_path("/") == "/");
-    REQUIRE(normalize_path("") == "");
+    REQUIRE(normalize_path("").empty());
 }
 
 TEST_CASE("ASCII case folding leaves every other byte alone", "[text]") {
