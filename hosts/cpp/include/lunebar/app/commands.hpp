@@ -18,7 +18,7 @@
 namespace lunebar::app {
 
 /// What `lunebar msg info` and `services` report that only the embedder knows.
-struct ProcessFacts {
+struct CommandFacts {
     std::string version;
     std::string config_dir;
     std::string socket;
@@ -34,7 +34,7 @@ struct ProcessFacts {
 /// that needs a config waits for a reload in progress first.
 class Commands {
 public:
-    Commands(core::Scheduler& scheduler, App& app, ProcessFacts facts);
+    Commands(core::Scheduler& scheduler, App& app, CommandFacts facts);
 
     /// The reply to `request`. Throws only when cancelled.
     [[nodiscard]] core::Task<ipc::Reply> answer(ipc::Request request, std::stop_token stop);
@@ -62,7 +62,7 @@ private:
 
     core::Scheduler& scheduler_;
     App& app_;
-    ProcessFacts facts_;
+    CommandFacts facts_;
     core::Clock::time_point started_;
     bool quitting_ = false;
     // Shared with the cancel functions of the waits, which may outlive the commands' last use.

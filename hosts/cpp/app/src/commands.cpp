@@ -45,7 +45,7 @@ std::expected<std::optional<std::string_view>, std::string> output_of(const ipc:
 
 } // namespace
 
-Commands::Commands(core::Scheduler& scheduler, App& app, ProcessFacts facts)
+Commands::Commands(core::Scheduler& scheduler, App& app, CommandFacts facts)
     : scheduler_(scheduler), app_(app), facts_(std::move(facts)), started_(scheduler.now()) {
 }
 
