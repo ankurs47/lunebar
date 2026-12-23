@@ -165,7 +165,7 @@ Hyprland::Hyprland(core::Scheduler& scheduler, core::SocketConnector& connector,
     }
 }
 
-core::Task<Caps> Hyprland::start(const Wayland& /*wayland*/, Items& items, std::stop_token stop) {
+core::Task<Caps> Hyprland::start(Wayland /*wayland*/, Items& items, std::stop_token stop) {
     co_await connect(items, std::move(stop));
     co_return ipc_caps();
 }

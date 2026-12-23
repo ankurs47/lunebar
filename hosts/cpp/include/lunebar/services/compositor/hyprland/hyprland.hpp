@@ -77,7 +77,7 @@ public:
              std::optional<std::string> runtime, std::optional<std::string> signature);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "hyprland"; }
-    [[nodiscard]] core::Task<Caps> start(const Wayland& wayland, Items& items,
+    [[nodiscard]] core::Task<Caps> start(Wayland wayland, Items& items,
                                          std::stop_token stop) override;
     // Hyprland names monitors by connector already.
     void outputs_changed() override {}
