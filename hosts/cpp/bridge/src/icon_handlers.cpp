@@ -51,7 +51,7 @@ Gtk::Image& IconHandlers::image(std::uint32_t id) const {
     if (resource == nullptr) {
         throw HostError::invalid(std::format("no widget {}", id));
     }
-    auto* const image = dynamic_cast<Gtk::Image*>(&ui::wrapped(resource->widget()));
+    auto* const image = dynamic_cast<Gtk::Image*>(&resource->wrapper());
     if (image == nullptr) {
         throw HostError::invalid(
             std::format("{} isn't an image", G_OBJECT_TYPE_NAME(resource->widget())));
@@ -120,7 +120,7 @@ core::Task<void> IconHandlers::show_app_when_read(std::uint32_t id, std::string 
     waiting_.erase(waiting);
     const auto* resource = bridge_.handles().get_as<WidgetResource>(id);
     if (resource != nullptr) {
-        if (auto* const image = dynamic_cast<Gtk::Image*>(&ui::wrapped(resource->widget()))) {
+        if (auto* const image = dynamic_cast<Gtk::Image*>(&resource->wrapper())) {
             ui::show_app(*image, entry, app_id, overrides_);
         }
     }
