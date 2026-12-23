@@ -16,6 +16,15 @@ GtkWidget* flow_wrapper(GtkWidget* child) {
     return parent != nullptr && GTK_IS_FLOW_BOX_CHILD(parent) ? parent : nullptr;
 }
 
+// Whether `after` sits in `parent`'s own child list; only a box or flow box orders its children.
+bool is_slot_in(GtkWidget* parent, GtkWidget* after) {
+    if (GTK_IS_FLOW_BOX(parent)) {
+        const auto wrapper = flow_wrapper(after);
+        return wrapper != nullptr && gtk_widget_get_parent(wrapper) == parent;
+    }
+    return !GTK_IS_BOX(parent) || gtk_widget_get_parent(after) == parent;
+}
+
 void place_in_box(GtkWidget* box, GtkWidget* child, GtkWidget* after) {
     if (gtk_widget_get_parent(child) != box) {
         unparent(child);
@@ -31,8 +40,10 @@ void place_in_flow(GtkWidget* flow, GtkWidget* child, GtkWidget* after) {
     if (const auto own = flow_wrapper(child);
         own != nullptr && gtk_widget_get_parent(own) == flow) {
         const auto before = gtk_widget_get_prev_sibling(own);
-        const auto before_child =
-            before != nullptr ? gtk_flow_box_child_get_child(GTK_FLOW_BOX_CHILD(before)) : nullptr;
+        // A popover anchored on the flow box is a sibling too, and is no wrapper.
+        const auto before_child = before != nullptr && GTK_IS_FLOW_BOX_CHILD(before)
+                                      ? gtk_flow_box_child_get_child(GTK_FLOW_BOX_CHILD(before))
+                                      : nullptr;
         if (before_child == after) {
             return;
         }
@@ -112,6 +123,13 @@ void unparent_from_flow_wrapper(GtkWidget* wrapper, GtkWidget* child) {
 } // namespace
 
 void place(GtkWidget* parent, GtkWidget* child, GtkWidget* after) {
+    // Checked before `child` moves: GTK would only log a critical, and by then the child is gone.
+    if (after != nullptr && !is_slot_in(parent, after)) {
+        throw HostError::invalid("place: `after` is not a child of the container");
+    }
+    if (after == child) {
+        throw HostError::invalid("place: a widget can't go after itself");
+    }
     if (GTK_IS_POPOVER(child)) {
         if (gtk_widget_get_parent(child) != parent) {
             unparent(child);

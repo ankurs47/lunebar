@@ -16,14 +16,9 @@ Value text_or_null(const char* text) {
     return text != nullptr ? Value(std::string(text)) : Value();
 }
 
-// The tooltip text is a copy the caller frees.
+// GTK 4 lends the tooltip text (transfer none): the widget keeps it.
 Value tooltip(GtkWidget* widget) {
-    // GTK declares the copy `const`.
-    struct Free {
-        void operator()(const char* text) const noexcept { g_free(const_cast<char*>(text)); }
-    };
-    const std::unique_ptr<const char, Free> text(gtk_widget_get_tooltip_text(widget));
-    return text_or_null(text.get());
+    return text_or_null(gtk_widget_get_tooltip_text(widget));
 }
 
 Value grid_cell(GtkWidget* widget) {

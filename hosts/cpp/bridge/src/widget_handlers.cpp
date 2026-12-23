@@ -62,7 +62,11 @@ Value WidgetHandlers::place(std::uint32_t parent, std::uint32_t child, std::uint
     if (parent_widget == nullptr || child_widget == nullptr) {
         return {};
     }
-    ui::place(parent_widget, child_widget, after == 0 ? nullptr : find(after));
+    const auto after_widget = after == 0 ? nullptr : find(after);
+    if (after != 0 && after_widget == nullptr) {
+        throw contract::HostError::invalid("place: `after` was freed");
+    }
+    ui::place(parent_widget, child_widget, after_widget);
     return {};
 }
 

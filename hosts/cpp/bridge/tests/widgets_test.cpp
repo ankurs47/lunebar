@@ -44,9 +44,21 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "grab(() => __host.widget('nope'));\n"
      "grab(() => __host.set(label, 'wrap', 'yes'));\n"
      "grab(() => __host.set(99, 'wrap', true));\n"
-     "grab(() => __host.place(label, __host.widget('label'), 0));\n"
+     "const other = __host.widget('label');\n"
+     "grab(() => __host.place(label, other, 0));\n"
      "__host.place(99, label, 0);\n"
-     "__host.free(label);\n"},
+     "const box = __host.widget('box');\n"
+     "const first = __host.widget('label');\n"
+     "const outsider = __host.widget('label');\n"
+     "__host.place(box, first, 0);\n"
+     "grab(() => __host.place(box, other, outsider));\n"
+     "grab(() => __host.place(box, first, first));\n"
+     "__host.free(outsider);\n"
+     "grab(() => __host.place(box, other, outsider));\n"
+     "__host.set(first, 'tooltip_text', 'tip');\n"
+     "__host.record(__host.inspect(first).tooltip + __host.inspect(first).tooltip);\n"
+     "__host.record(JSON.stringify(__host.inspect(box).children.length));\n"
+     "for (const handle of [other, first, box, label]) __host.free(handle);\n"},
 };
 
 struct Fixture {
@@ -106,9 +118,18 @@ TEST_CASE("widgets are built, classed and placed in order, and freeing one takes
 TEST_CASE("a bad widget call is a TypeError, and a freed widget is ignored", "[ui][widgets]") {
     Fixture f;
     f.import_ok("lunebar:/t/errors.js");
-    REQUIRE(f.records.size() == 4);
+    REQUIRE(f.records.size() == 9);
     CHECK(f.records[0] == "TypeError: no widget type 'nope'");
     CHECK(f.records[1] == "TypeError: GtkLabel.wrap: expected true or false, got a string");
     CHECK(f.records[2] == "TypeError: no widget 99");
     CHECK(f.records[3] == "TypeError: children don't go in a GtkLabel");
+    // An `after` that is not in the box, or is the child itself, or was freed, throws before the
+    // child moves.
+    CHECK(f.records[4] == "TypeError: place: `after` is not a child of the container");
+    CHECK(f.records[5] == "TypeError: place: a widget can't go after itself");
+    CHECK(f.records[6] == "TypeError: place: `after` was freed");
+    // The tooltip is lent by GTK: reading it twice must not free it.
+    CHECK(f.records[7] == "tiptip");
+    CHECK(f.records[8] == "1");
+    CHECK(f.bridge->handles().live_count() == 0);
 }
