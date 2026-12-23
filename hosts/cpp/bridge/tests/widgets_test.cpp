@@ -12,7 +12,10 @@
 
 #include "widget_resource.hpp"
 
-#include <gtk/gtk.h>
+#include <gdkmm/memorytexture.h>
+#include <glibmm/bytes.h>
+#include <gtkmm/image.h>
+#include <gtkmm/picture.h>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -209,21 +212,18 @@ struct Fixture {
     [[nodiscard]] int picture_width() const {
         const auto* widget = bridge->handles().get_as<bridge::WidgetResource>(picture);
         REQUIRE(widget != nullptr);
-        auto* paintable = gtk_picture_get_paintable(GTK_PICTURE(widget->widget()));
-        return paintable == nullptr ? 0 : gdk_paintable_get_intrinsic_width(paintable);
+        const auto paintable = dynamic_cast<Gtk::Picture&>(widget->wrapper()).get_paintable();
+        return paintable == nullptr ? 0 : paintable->get_intrinsic_width();
     }
 
-    [[nodiscard]] GtkImage* kept_image() const {
+    [[nodiscard]] Gtk::Image& kept_image() const {
         const auto* widget = bridge->handles().get_as<bridge::WidgetResource>(image);
         REQUIRE(widget != nullptr);
-        return GTK_IMAGE(widget->widget());
+        return dynamic_cast<Gtk::Image&>(widget->wrapper());
     }
 
     /// The icon name the kept image shows: empty when it shows no named icon.
-    [[nodiscard]] std::string image_icon() const {
-        const char* name = gtk_image_get_icon_name(kept_image());
-        return name != nullptr ? name : "";
-    }
+    [[nodiscard]] std::string image_icon() const { return kept_image().get_icon_name(); }
 
     /// Runs what the pool finished until nothing more arrives.
     void settle() {
@@ -291,13 +291,11 @@ namespace {
 // A square PNG `side` pixels wide.
 std::string write_png(const std::filesystem::path& dir, int side) {
     const std::vector<unsigned char> pixels(static_cast<std::size_t>(side * side * 4), 200);
-    GBytes* bytes = g_bytes_new(pixels.data(), pixels.size());
-    GdkTexture* texture = gdk_memory_texture_new(side, side, GDK_MEMORY_R8G8B8A8, bytes,
-                                                 static_cast<gsize>(side) * 4);
+    const auto bytes = Glib::Bytes::create(pixels.data(), pixels.size());
+    const auto texture = Gdk::MemoryTexture::create(
+        side, side, Gdk::MemoryTexture::Format::R8G8B8A8, bytes, static_cast<gsize>(side) * 4);
     const auto path = (dir / (std::to_string(side) + ".png")).string();
-    REQUIRE(gdk_texture_save_to_png(texture, path.c_str()));
-    g_object_unref(texture);
-    g_bytes_unref(bytes);
+    REQUIRE(texture->save_to_png(path));
     return path;
 }
 
@@ -367,11 +365,11 @@ TEST_CASE("show_icon shows a theme icon, a glyph, or nothing", "[ui][icons]") {
 
     Fixture none;
     none.import_ok("lunebar:/t/icon_none.js");
-    CHECK(gtk_image_get_storage_type(none.kept_image()) == GTK_IMAGE_EMPTY);
+    CHECK(none.kept_image().get_storage_type() == Gtk::Image::Type::EMPTY);
 
     Fixture glyph;
     glyph.import_ok("lunebar:/t/icon_glyph.js");
-    CHECK(gtk_image_get_storage_type(glyph.kept_image()) == GTK_IMAGE_PAINTABLE);
+    CHECK(glyph.kept_image().get_storage_type() == Gtk::Image::Type::PAINTABLE);
     CHECK(glyph.records == std::vector<std::string>{"boolean"});
 }
 
