@@ -4,7 +4,7 @@
 #include "lunebar/contract/value.hpp"
 #include "lunebar/core/task.hpp"
 
-#include <gtk/gtk.h>
+#include <gtkmm/picture.h>
 
 #include <cstdint>
 #include <memory>
@@ -23,7 +23,7 @@ public:
 
     /// Starts showing `value` (a path, a URI, or null for none) in `picture`, which is the widget
     /// under handle `id`. Throws `HostError::invalid` for any other value.
-    void set_file(std::uint32_t id, GtkPicture* picture, const contract::Value& value);
+    void set_file(std::uint32_t id, Gtk::Picture& picture, const contract::Value& value);
 
 private:
     /// A picture that may be gone by the time its image is ready.

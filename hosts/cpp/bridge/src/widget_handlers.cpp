@@ -41,7 +41,7 @@ Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Valu
     // Decoding an image waits for the pool, never the main thread.
     if (auto* const picture = dynamic_cast<Gtk::Picture*>(&target);
         picture != nullptr && property == "file") {
-        pictures_.set_file(widget, picture->gobj(), value);
+        pictures_.set_file(widget, *picture, value);
         return {};
     }
     properties_.set(G_OBJECT(target.gobj()), property, value);
