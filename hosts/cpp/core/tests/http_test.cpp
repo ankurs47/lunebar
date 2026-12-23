@@ -6,6 +6,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <locale>
+#include <optional>
+#include <stdexcept>
 
 using namespace std::chrono_literals;
 using lunebar::core::http_hold_for;
@@ -37,6 +40,51 @@ TEST_CASE("headers are found by any case", "[core][http]") {
                                                                    {"x", "b"}};
     CHECK(lunebar::core::find_header(headers, "Content-Type") == "a");
     CHECK_FALSE(lunebar::core::find_header(headers, "y"));
+}
+
+TEST_CASE("a hold counts from the answer, and a huge or non-English Retry-After still holds",
+          "[core][http]") {
+    const auto now = std::chrono::sys_days{std::chrono::year{2026} / 12 / 22} + 10h;
+    // More digits than any integer holds: the longest hold, not none.
+    CHECK(http_hold_for(503, "18446744073709551615", now) == 3600s);
+    CHECK(http_hold_for(429, "99999999999999999999999", now) == 3600s);
+    // An HTTP date is English whatever the process locale is.
+    std::optional<std::locale> german;
+    try {
+        german = std::locale("de_DE.UTF-8");
+    } catch (const std::runtime_error& missing) {
+        INFO("no German locale installed here: " << missing.what());
+    }
+    if (german) {
+        const auto previous = std::locale::global(*german);
+        CHECK(http_hold_for(503, "Tue, 22 Dec 2026 10:02:00 GMT", now) == 120s);
+        std::locale::global(previous);
+    }
+
+    lunebar::testing::FakeScheduler scheduler;
+    lunebar::testing::FakeHttpClient inner;
+    lunebar::core::HoldingHttpClient client(inner, scheduler);
+    inner.answer({.status = 503, .reason = "Busy", .headers = {{"retry-after", "20"}}, .body = ""});
+    // The request takes 15 s: the host is held 20 s from the answer, not from the send.
+    inner.while_in_flight([&scheduler] { scheduler.advance(15s); });
+    std::string error;
+    lunebar::core::TaskScope scope;
+    const auto send = [&] {
+        scope.spawn(
+            [](lunebar::core::HttpClient& http) -> lunebar::core::Task<void> {
+                static_cast<void>(co_await http.send({.method = "GET",
+                                                      .url = "http://a.test/",
+                                                      .headers = {},
+                                                      .body = {},
+                                                      .timeout = 1s},
+                                                     {}));
+            }(client),
+            [&error](const lunebar::core::Error& failure) { error = failure.what(); });
+    };
+    send();
+    inner.while_in_flight({});
+    send();
+    CHECK(error == "a.test asked to wait: 21 s more");
 }
 
 TEST_CASE("a held host fails at once until the hold passes", "[core][http]") {

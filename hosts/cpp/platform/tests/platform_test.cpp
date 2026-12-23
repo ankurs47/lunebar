@@ -967,4 +967,6 @@ TEST_CASE("an http client says why a request could not be made", "[platform][htt
     CHECK(std::string(ask("GET", "not a url", 1s).error->what()) == "not a URL: not a url");
     CHECK(std::string(ask("GET", server.url("/stall"), 100ms).error->what()) ==
           "timed out after 0.1 s");
+    // The cancelled request's completion is still queued: run it before the context goes.
+    loop.pump_for(100ms);
 }

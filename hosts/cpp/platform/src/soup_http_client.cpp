@@ -155,7 +155,9 @@ core::Task<core::HttpResponse> SoupHttpClient::send(core::HttpRequest request,
     }
     core::HttpResponse response;
     response.status = soup_message_get_status(message.get());
-    response.reason = soup_message_get_reason_phrase(message.get());
+    // Null for an HTTP/2 answer with a status that has no standard phrase.
+    const char* reason = soup_message_get_reason_phrase(message.get());
+    response.reason = reason != nullptr ? reason : "";
     soup_message_headers_foreach(soup_message_get_response_headers(message.get()), &collect_header,
                                  &response.headers);
     response.body = std::move(body);

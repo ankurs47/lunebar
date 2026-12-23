@@ -3,6 +3,7 @@
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/http.hpp"
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -20,11 +21,17 @@ public:
     /// Makes the next requests fail.
     void fail(core::Error error) { failure_ = std::move(error); }
 
+    /// Runs as each request is answered, to move a fake clock while the request is in flight.
+    void while_in_flight(std::function<void()> hook) { in_flight_ = std::move(hook); }
+
     [[nodiscard]] const std::vector<core::HttpRequest>& sent() const noexcept { return sent_; }
 
     [[nodiscard]] core::Task<core::HttpResponse> send(core::HttpRequest request,
                                                       std::stop_token /*stop*/) override {
         sent_.push_back(std::move(request));
+        if (in_flight_) {
+            in_flight_();
+        }
         if (failure_) {
             throw *failure_;
         }
@@ -34,6 +41,7 @@ public:
 private:
     core::HttpResponse response_{.status = 200, .reason = "OK", .headers = {}, .body = {}};
     std::optional<core::Error> failure_;
+    std::function<void()> in_flight_;
     std::vector<core::HttpRequest> sent_;
 };
 

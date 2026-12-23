@@ -7,6 +7,7 @@
 #include <cctype>
 #include <charconv>
 #include <format>
+#include <locale>
 #include <sstream>
 
 namespace lunebar::core {
@@ -39,11 +40,18 @@ std::optional<std::chrono::seconds> retry_after_seconds(std::string_view value,
     value = trimmed(value);
     long long seconds = 0;
     const auto* end = value.data() + value.size();
-    if (const auto parsed = std::from_chars(value.data(), end, seconds);
-        parsed.ec == std::errc() && parsed.ptr == end && seconds >= 0) {
+    const auto parsed = std::from_chars(value.data(), end, seconds);
+    if (parsed.ec == std::errc() && parsed.ptr == end && seconds >= 0) {
         return std::chrono::seconds(seconds);
     }
+    // More digits than a number holds: as long a wait as there is (the caller caps it).
+    if (parsed.ec == std::errc::result_out_of_range && parsed.ptr == end &&
+        std::isdigit(static_cast<unsigned char>(value.front())) != 0) {
+        return std::chrono::seconds::max();
+    }
     std::istringstream in{std::string(value)};
+    // The process locale may be the user's (GTK sets it): HTTP dates are always English.
+    in.imbue(std::locale::classic());
     std::chrono::sys_seconds date;
     in >> std::chrono::parse("%a, %d %b %Y %H:%M:%S GMT", date);
     if (in.fail()) {
@@ -109,7 +117,8 @@ Task<HttpResponse> HoldingHttpClient::send(HttpRequest request, std::stop_token 
     const auto wait = http_hold_for(response.status, find_header(response.headers, "retry-after"));
     if (wait > std::chrono::seconds(0)) {
         log_warn("http", "{} answered {}: waiting {} s", host, response.status, wait.count());
-        held_[host] = now + wait;
+        // From when the answer came, not when the request left: it may have taken a while.
+        held_[host] = scheduler_.now() + wait;
     }
     co_return response;
 }
