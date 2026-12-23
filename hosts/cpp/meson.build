@@ -95,6 +95,7 @@ if get_option('tests')
         'core_test',
         'core/tests/core_test.cpp',
         'core/tests/text_path_test.cpp',
+        'core/tests/lines_test.cpp',
         'core/tests/time_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [core_dep, testing_dep, catch2_dep],

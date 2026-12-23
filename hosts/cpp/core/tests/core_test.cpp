@@ -374,6 +374,7 @@ TEST_CASE("ProcessExecutor interface works with FakeProcessExecutor", "[core][pr
         bool killed = false;
         void terminate() override { terminated = true; }
         void kill() override { killed = true; }
+        void write(std::string_view) override {}
     };
 
     std::string line;
