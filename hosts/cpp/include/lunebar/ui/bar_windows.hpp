@@ -39,12 +39,16 @@ public:
     BarWindows(const BarWindows&) = delete;
     BarWindows& operator=(const BarWindows&) = delete;
 
-    /// Brings the windows in line with `wanted`. Yields the keys of the windows that went and had
-    /// content, whose owner must be told. A placement on an output that is gone opens nothing.
-    [[nodiscard]] std::vector<std::string> place(const std::vector<core::Placement>& wanted);
+    /// What to do to go from the windows there are to `wanted`. The owner closes the windows that
+    /// go (telling the content's owner first) and opens the new ones.
+    [[nodiscard]] core::WindowPlan plan(const std::vector<core::Placement>& wanted) const;
+    /// Opens a window for `placement`; one on an output that is gone opens nothing.
+    void open(const core::Placement& placement);
 
-    /// Takes the window under `key` down; whether it had content.
-    bool close(const std::string& key);
+    /// Takes the window under `key` down.
+    void close(const std::string& key);
+    /// Whether the window under `key` has content its owner built.
+    [[nodiscard]] bool has_content(std::string_view key) const noexcept;
     /// Takes every window down.
     void close_all();
 
@@ -71,7 +75,6 @@ private:
         sigc::scoped_connection closed;
     };
 
-    void open(const core::Placement& placement);
     [[nodiscard]] std::vector<core::OpenWindow> open_windows() const;
 
     Glib::RefPtr<Gtk::Application> app_;

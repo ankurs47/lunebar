@@ -28,18 +28,8 @@ std::vector<core::OpenWindow> BarWindows::open_windows() const {
     return open;
 }
 
-std::vector<std::string> BarWindows::place(const std::vector<core::Placement>& wanted) {
-    const auto plan = core::plan_windows(open_windows(), wanted);
-    std::vector<std::string> unbuilt;
-    for (const auto& key : plan.remove) {
-        if (close(key)) {
-            unbuilt.push_back(key);
-        }
-    }
-    for (const auto& placement : plan.create) {
-        open(placement);
-    }
-    return unbuilt;
+core::WindowPlan BarWindows::plan(const std::vector<core::Placement>& wanted) const {
+    return core::plan_windows(open_windows(), wanted);
 }
 
 void BarWindows::open(const core::Placement& placement) {
@@ -59,14 +49,13 @@ void BarWindows::open(const core::Placement& placement) {
     windows_.insert_or_assign(placement.key, std::move(entry));
 }
 
-bool BarWindows::close(const std::string& key) {
-    const auto found = windows_.find(key);
-    if (found == windows_.end()) {
-        return false;
-    }
-    const bool had_content = found->second.window->has_content();
-    windows_.erase(found);
-    return had_content;
+void BarWindows::close(const std::string& key) {
+    windows_.erase(key);
+}
+
+bool BarWindows::has_content(std::string_view key) const noexcept {
+    const auto* const window = find(key);
+    return window != nullptr && window->has_content();
 }
 
 void BarWindows::close_all() {

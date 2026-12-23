@@ -1,5 +1,4 @@
 #include "lunebar/app/app.hpp"
-#include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/error.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
 #include "lunebar/testing/fake_apps.hpp"
@@ -108,6 +107,10 @@ struct Fixture : app::ConfigObserver {
                     registrar.register_function("record", [this](std::span<const Value> raw) {
                         records.push_back(contract::Args("record", raw).string(0));
                         return Value();
+                    });
+                    registrar.register_function("window_open", [this](std::span<const Value> raw) {
+                        return Value(app->windows().find(
+                                         contract::Args("window_open", raw).string(0)) != nullptr);
                     });
                 },
             .out = out,
@@ -257,6 +260,25 @@ TEST_CASE("a bar that is no longer placed is unbuilt, and styles wait for their 
     CHECK(f.recorded("unbuild:"));
     CHECK(f.app->active()->styles->theme == "x");
     CHECK_FALSE(f.app->active()->styles->base_style);
+}
+
+TEST_CASE("a bar's content is told to go while its window is still there", "[app]") {
+    Fixture f;
+    f.boots.emplace_back(
+        "__host.set_dispatch((id, kind, payload) => {\n"
+        "  if (kind === 'outputs') __host.set_bars(payload.map(o => ({ key: "
+        "`main@${o.connector}`,\n"
+        "    output: o.connector, window: { name: 'main', height: 30 } })));\n"
+        "  if (kind === 'build') __host.set_content(payload.key, __host.widget('label'));\n"
+        "  if (kind === 'unbuild') __host.record(`open=${__host.window_open(payload.key)}`);\n"
+        "});\n__host.place_bars(1);\n" +
+        loaded());
+    f.app->start_first_runtime();
+    REQUIRE_FALSE(f.app->windows().empty());
+    f.app->place({});
+    CHECK(f.app->windows().empty());
+    REQUIRE_FALSE(f.records.empty());
+    CHECK(f.records.back() == "open=true");
 }
 
 TEST_CASE("a freed place_bars stops the app telling the runtime", "[app]") {

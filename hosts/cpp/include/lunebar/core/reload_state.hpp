@@ -36,13 +36,13 @@ public:
         return std::exchange(pending_, std::move(instance));
     }
 
-    /// The pending instance loaded and is the active one now: yields `{new, old}`.
-    [[nodiscard]] std::optional<std::pair<Instance, Instance>> accept() {
+    /// The pending instance loaded and is the active one now: yields the one it replaced, to be
+    /// shut down. None when no reload was running.
+    [[nodiscard]] std::optional<Instance> accept() {
         if (!pending_) {
             return std::nullopt;
         }
-        auto old = std::exchange(active_, std::exchange(pending_, std::nullopt));
-        return std::pair{*active_, std::move(*old)};
+        return std::exchange(active_, std::exchange(pending_, std::nullopt));
     }
 
     /// The pending instance failed and the active one stays: yields the failed one.

@@ -128,13 +128,13 @@ void App::config_failed(const Runtime& runtime, Role role, const std::string& er
 
 // The pending runtime loaded: it fills the bars, and the old one is shut down.
 void App::accept(bool notify_errors) {
-    const auto swapped = runtimes_.accept();
-    if (!swapped) {
+    const auto old = runtimes_.accept();
+    if (!old) {
         return;
     }
-    const auto& [fresh, old] = *swapped;
+    const auto& fresh = *runtimes_.active();
     // Frees its widgets, which leave the windows; the new runtime fills them below.
-    old->bridge->shutdown();
+    (*old)->bridge->shutdown();
     windows_.forget_content();
     // Before its styles, whose errors it may not want shown.
     observer_.config_ran(notify_errors, std::nullopt);
@@ -179,8 +179,12 @@ void App::send_outputs() {
 
 // Brings the windows in line with `placements`, then asks for the content they lack.
 void App::place(const std::vector<core::Placement>& placements) {
-    for (const auto& key : windows_.place(placements)) {
-        tell_bars("unbuild", Value::object({{"key", Value(key)}}));
+    const auto plan = windows_.plan(placements);
+    for (const auto& key : plan.remove) {
+        drop_window(key);
+    }
+    for (const auto& placement : plan.create) {
+        windows_.open(placement);
     }
     warn_once_if_nothing_matches(placements);
     show_bars();
@@ -231,11 +235,12 @@ void App::closed(const std::string& key) {
 }
 
 // A window's content has its owner in the runtime disposed first (`unbuild`), which frees the
-// content's widgets and runs its cleanups.
+// content's widgets and runs its cleanups; the window goes after.
 void App::drop_window(const std::string& key) {
-    if (windows_.close(key)) {
+    if (windows_.has_content(key)) {
         tell_bars("unbuild", Value::object({{"key", Value(key)}}));
     }
+    windows_.close(key);
 }
 
 void App::warn_once_if_nothing_matches(const std::vector<core::Placement>& placements) {

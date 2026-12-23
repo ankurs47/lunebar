@@ -35,10 +35,7 @@ TEST_CASE("an accepted reload replaces the active instance", "[core][reload]") {
     CHECK_FALSE(state.reload(2).value());
     CHECK(*state.active() == 1);
     CHECK(*state.pending() == 2);
-    const auto swapped = state.accept();
-    REQUIRE(swapped);
-    CHECK(swapped->first == 2);
-    CHECK(swapped->second == 1);
+    CHECK(state.accept() == 1);
     CHECK(*state.active() == 2);
     CHECK_FALSE(state.is_reloading());
 }
