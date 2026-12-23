@@ -158,10 +158,10 @@ Reply Commands::bar(const ipc::Request& request) {
 }
 
 core::Task<Reply> Commands::reload(std::stop_token stop) {
-    // Waiting first: a reload may finish before `reload` returns.
-    auto next = next_reload(stop);
+    // A reload may finish before `reload` returns: the config runs on the spot.
+    const auto before = reloads_;
     app_.reload();
-    const auto error = co_await std::move(next);
+    const auto error = reloads_ != before ? last_reload_ : co_await next_reload(stop);
     if (error) {
         co_return std::unexpected(*error);
     }
@@ -191,6 +191,8 @@ core::Task<Commands::Outcome> Commands::next_reload(std::stop_token stop) {
 
 void Commands::reloaded(const std::expected<void, std::string>& result) {
     const Outcome error = result ? Outcome() : Outcome(result.error());
+    ++reloads_;
+    last_reload_ = error;
     for (auto& [id, done] : std::exchange(waiters_->waiting, {})) {
         done.set_value(error);
     }

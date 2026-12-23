@@ -183,9 +183,9 @@ public:
     }
     [[nodiscard]] core::ThreadPool& pool() noexcept { return options_.pool; }
     [[nodiscard]] core::FileWatcher& watcher() noexcept { return options_.watcher; }
-    [[nodiscard]] const std::vector<std::string>& tracked_modules() const noexcept {
-        return tracked_;
-    }
+    /// The files a change to which reloads the config: `init.js` (even when it is missing), every
+    /// config module the engine loaded, and the files the JS layer tracked, each once.
+    [[nodiscard]] std::vector<std::string> module_files() const;
 
     /// The widget JS holds under `id`; null when there is none (an owner may free its widgets
     /// before a container forgets them).

@@ -4,6 +4,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/assert.hpp"
 #include "lunebar/core/log.hpp"
+#include "lunebar/core/lookup.hpp"
 
 #include "core_handlers.hpp"
 #include "dbus_handlers.hpp"
@@ -47,6 +48,17 @@ std::shared_ptr<Bridge> Bridge::start(Options options) {
 
 std::size_t Bridge::waiting_app_icons() const {
     return icon_handlers_ ? icon_handlers_->waiting_count() : 0;
+}
+
+std::vector<std::string> Bridge::module_files() const {
+    std::vector<std::string> files{(config_dir() / "init.js").string()};
+    for (const auto& path : host_->modules().loaded()) {
+        core::push_unique(files, path);
+    }
+    for (const auto& path : tracked_) {
+        core::push_unique(files, path);
+    }
+    return files;
 }
 
 void Bridge::install_host_functions() {

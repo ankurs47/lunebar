@@ -120,7 +120,7 @@ void App::config_loaded(const Runtime& runtime, Role role, bool notify_errors,
         accept(notify_errors);
         return;
     }
-    observer_.watch_config(runtime.bridge->tracked_modules());
+    observer_.watch_config(runtime.bridge->module_files());
     observer_.config_ran(notify_errors, error);
     // The bars it placed are up: a reload that came during startup is done.
     observer_.reloaded({});
@@ -132,7 +132,7 @@ void App::config_failed(const Runtime& runtime, Role role, const std::string& er
         return;
     }
     // Even the default did not load: watch init.js, so fixing it brings the bars.
-    observer_.watch_config(runtime.bridge->tracked_modules());
+    observer_.watch_config(runtime.bridge->module_files());
     observer_.config_failed(error);
     observer_.reloaded(std::unexpected(error));
 }
@@ -151,7 +151,7 @@ void App::accept(bool notify_errors) {
     // Before its styles, whose errors it may not want shown.
     observer_.config_ran(notify_errors, std::nullopt);
     apply_styles(*fresh);
-    observer_.watch_config(fresh->bridge->tracked_modules());
+    observer_.watch_config(fresh->bridge->module_files());
     send_outputs();
     observer_.reloaded({});
 }
