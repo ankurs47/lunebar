@@ -65,6 +65,10 @@ private:
     CommandFacts facts_;
     core::Clock::time_point started_;
     bool quitting_ = false;
+    // How many loads finished, and how the last went: a `reload` that finished at once has no
+    // one to wake.
+    std::uint64_t reloads_ = 0;
+    Outcome last_reload_;
     // Shared with the cancel functions of the waits, which may outlive the commands' last use.
     struct Waiters {
         std::uint64_t next = 0;

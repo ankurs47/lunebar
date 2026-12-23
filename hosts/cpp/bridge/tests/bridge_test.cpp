@@ -955,7 +955,7 @@ TEST_CASE("core functions report the runtime, print, and exit") {
     CHECK(f.records[5] == "TypeError: no level 'loud'");
     CHECK(f.out.str() == "to out\n");
     CHECK(f.err.str() == "to err\n");
-    CHECK(f.bridge->tracked_modules() == std::vector<std::string>{"/a.js"});
+    CHECK(f.bridge->module_files() == std::vector<std::string>{"/cfg/init.js", "/a.js"});
     CHECK(f.exits == std::vector<int>{3});
 }
 

@@ -70,6 +70,8 @@ struct Fixture : app::ConfigObserver {
     bool fail_to_start = false;
     /// The outputs the compositor says show a fullscreen window.
     std::set<std::string> fullscreen;
+    /// Told when a load finishes, as the embedder does; none for a test of the app alone.
+    app::Commands* commands = nullptr;
     std::unique_ptr<App> app;
 
     void config_ran(bool notify_errors, const std::optional<std::string>& error) override {
@@ -81,6 +83,9 @@ struct Fixture : app::ConfigObserver {
     }
     void reloaded(const std::expected<void, std::string>& result) override {
         events.push_back(result ? "reloaded" : "reloaded " + result.error());
+        if (commands != nullptr) {
+            commands->reloaded(result);
+        }
     }
 
     std::shared_ptr<Bridge> make_bridge(std::move_only_function<void(bridge::Registrar&)> app_fns) {
@@ -369,7 +374,9 @@ struct Commanded {
                         [] {
                             return Value(contract::ValueArray{
                                 contract::ValueObject{{"name", Value("clock")}}});
-                        }}) {}
+                        }}) {
+        f.commands = &commands;
+    }
 
     std::shared_ptr<Asked> ask(std::string command, app::ipc::Json args = app::ipc::Json::array(),
                                app::ipc::Json options = app::ipc::Json::object()) {
@@ -472,7 +479,8 @@ TEST_CASE("reload answers once the load finished", "[app][commands]") {
     Commanded c;
     c.f.boots.push_back(std::string(kBars) + loaded());
     c.f.app->start_first_runtime();
-    c.f.boots.push_back(std::string(kBars) + loaded());
+    // The second config never reports, so the load is still going until it is told.
+    c.f.boots.emplace_back(kBars);
     const auto asked = c.ask("reload");
     CHECK_FALSE(asked->reply);
     c.commands.reloaded({});
@@ -534,4 +542,14 @@ TEST_CASE("a bar that hides on fullscreen is hidden while its output shows one",
     f.fullscreen.clear();
     f.app->show_bars();
     CHECK(f.records.back() == "hidden=");
+}
+
+TEST_CASE("a reload that finishes on the spot is answered", "[app][commands]") {
+    Commanded c;
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    c.f.app->start_first_runtime();
+    c.f.boots.push_back(std::string(kBars) + loaded());
+    const auto asked = c.ask("reload");
+    REQUIRE(asked->reply);
+    CHECK(asked->reply->has_value());
 }
