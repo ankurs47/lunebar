@@ -212,6 +212,53 @@ jobs:
           tail -1 js-tests.log
           exit "$status"
 
+  # The same smoke and perf scripts as `smoke`, against the C++ host's release build, in headless
+  # Sway: what the cutover needs to hold.
+  cpp-smoke:
+    name: C++23 host smoke tests (headless Sway)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies and Sway
+        uses: ./.github/actions/apt-install
+        with:
+          lists: tools/ci/apt-cpp.txt tools/ci/apt-smoke.txt
+      # Everything compiles here, before Sway starts: the steps under it only run binaries.
+      - name: Build (release)
+        run: |
+          meson setup hosts/cpp/build-release hosts/cpp --buildtype=release
+          meson compile -C hosts/cpp/build-release
+      - name: Screencopy works
+        run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
+      - name: JS tests, widget tests included
+        run: tools/bench/run.sh tests/js/run.py hosts/cpp/build-release/main/lunebar
+      - name: Bars per output, hotplug and reload
+        run: tools/bench/run.sh tests/smoke/bars.sh hosts/cpp/build-release/main/lunebar
+      - name: CSS loading and hot reload
+        run: tools/bench/run.sh tests/smoke/styles.sh hosts/cpp/build-release/main/lunebar
+      - name: CSS screenshots
+        run: tools/bench/run.sh tests/smoke/screenshots.sh hosts/cpp/build-release/main/lunebar "$RUNNER_TEMP/screenshots"
+      - name: Socket, lunebar msg and single instance
+        run: tools/bench/run.sh tests/smoke/ipc.sh hosts/cpp/build-release/main/lunebar
+      - name: No leak under hotplug and reload churn
+        run: tools/bench/run.sh tests/perf/churn.sh hosts/cpp/build-release/main/lunebar "$CYCLES"
+        env:
+          CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
+      - name: Startup, memory and CPU budget
+        run: tools/bench/run.sh tests/perf/budget.sh hosts/cpp/build-release/main/lunebar
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpp-sway-log
+          path: tools/bench/sway.log
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpp-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+
   # clang-tidy over the C++ host. Any finding fails the job (`-warnings-as-errors='*'`), and the job
   # summary counts them per check. A run that cannot happen (no compile database, no config, a
   # crash) fails it too. A check that does not fit is turned off in hosts/cpp/.clang-tidy, or a
@@ -274,7 +321,7 @@ jobs:
   ok:
     name: CI ok
     if: always()
-    needs: [build, cpp, tidy, sanitizers, lint, secrets, smoke]
+    needs: [build, cpp, cpp-smoke, tidy, sanitizers, lint, secrets, smoke]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
