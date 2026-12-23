@@ -105,7 +105,8 @@ TEST_CASE("a daemon's reply of another type is a notification that wasn't shown"
     DesktopNotifier notifier(r.scheduler, Bus::given(r.bus->connect()));
     std::optional<std::uint32_t> id;
     notifier.show(0, "Summary", "body", [&](std::uint32_t shown) { id = shown; });
-    REQUIRE(r.loop.pump([&] { return id.has_value(); }, 5s));
+    // GDBus may refuse a reply that isn't the declared type, which ends the call at its limit.
+    REQUIRE(r.loop.pump([&] { return id.has_value(); }, 8s));
     CHECK(*id == 0);
 }
 
