@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <unistd.h>
 
 using namespace lunebar;
 namespace fs = std::filesystem;
@@ -11,7 +12,10 @@ namespace fs = std::filesystem;
 namespace {
 
 struct TempDir {
-    TempDir() : path(fs::temp_directory_path() / "lunebar-css-imports-test") {
+    // Per process, so test binaries running at once do not remove each other's files.
+    TempDir()
+        : path(fs::temp_directory_path() /
+               ("lunebar-css-imports-test-" + std::to_string(::getpid()))) {
         fs::remove_all(path);
         fs::create_directories(path);
     }
@@ -43,4 +47,15 @@ TEST_CASE("the closure follows local imports once", "[core][css]") {
     CHECK(core::css_import_closure(dir.path / "theme.css") ==
           std::vector<fs::path>{dir.path / "theme.css", dir.path / "sub/size.css",
                                 dir.path / "missing.css"});
+}
+
+TEST_CASE("a bare file name's imports stay beside it, not under the root", "[core][css]") {
+    const TempDir dir;
+    std::ofstream(dir.path / "theme.css") << R"(@import "a.css";)";
+    std::ofstream(dir.path / "a.css") << "";
+    const auto before = fs::current_path();
+    fs::current_path(dir.path);
+    const auto closure = core::css_import_closure("theme.css");
+    fs::current_path(before);
+    CHECK(closure == std::vector<fs::path>{"theme.css", "a.css"});
 }

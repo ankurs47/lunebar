@@ -13,7 +13,7 @@ namespace {
 constexpr std::string_view kImport = "@import";
 constexpr std::string_view kWhitespace = " \t\r\n\f";
 // What ends a target that is not quoted.
-constexpr std::string_view kTargetEnd = " \t\r\n\f\"');)";
+constexpr std::string_view kTargetEnd = " \t\r\n\f\"');";
 
 std::string strip_comments(std::string_view css) {
     std::string out;
@@ -62,7 +62,9 @@ void add_with_imports(const std::filesystem::path& path,
         return;
     }
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    const auto folder = path.has_parent_path() ? path.parent_path() : std::filesystem::path("/");
+    // Empty for a bare name (`theme.css`): the imports stay relative to it, as to `/` for
+    // `/theme.css`.
+    const auto folder = path.parent_path();
     for (const auto& target : css_import_targets(text)) {
         if (!target.contains("://")) {
             add_with_imports(normalize_path((folder / target).string()), files);
