@@ -59,6 +59,6 @@ void emit_event(GtkWidget* widget, std::string_view event, const contract::Value
 /// stack's `add_named(child, name)`. `child_of` finds the widget a handle names.
 using WidgetOf = std::function<GtkWidget*(std::uint32_t)>;
 void invoke_method(GtkWidget* widget, std::string_view method,
-                   std::span<const contract::Value> args, const WidgetOf& child_of);
+                   std::span<const contract::Value> values, const WidgetOf& child_of);
 
 } // namespace lunebar::ui

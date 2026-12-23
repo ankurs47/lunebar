@@ -28,7 +28,7 @@ struct TempDir {
 } // namespace
 
 TEST_CASE("import forms are read and comments are skipped", "[core][css]") {
-    const auto css = R"(@import "a.css"; @import url(b.css); @import url( 'c.css' );
+    const auto* const css = R"(@import "a.css"; @import url(b.css); @import url( 'c.css' );
             /* @import "hidden.css"; */ @import 'd.css' screen;)";
     CHECK(core::css_import_targets(css) ==
           std::vector<std::string>{"a.css", "b.css", "c.css", "d.css"});

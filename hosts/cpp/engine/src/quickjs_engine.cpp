@@ -92,7 +92,7 @@ public:
         enter([&] { state_.call_dispatch(std::move(delivery)); });
     }
 
-    contract::MemoryStats memory() const override {
+    [[nodiscard]] contract::MemoryStats memory() const override {
         JSMemoryUsage usage;
         JS_ComputeMemoryUsage(runtime_.get(), &usage);
         return {usage.memory_used_size, usage.obj_count,   usage.str_count,

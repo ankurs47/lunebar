@@ -9,8 +9,8 @@ namespace lunebar::contract {
 
 namespace {
 
-constexpr double min_i64 = -9223372036854775808.0;          // -2^63
-constexpr double max_i64_exclusive = 9223372036854775808.0; // +2^63
+constexpr double kMinI64 = -9223372036854775808.0;         // -2^63
+constexpr double kMaxI64Exclusive = 9223372036854775808.0; // +2^63
 
 } // namespace
 
@@ -26,8 +26,8 @@ std::optional<std::int64_t> Value::as_i64() const noexcept {
         return *i;
     }
     if (const auto* d = std::get_if<double>(&data); d != nullptr && std::isfinite(*d) &&
-                                                    std::trunc(*d) == *d && *d >= min_i64 &&
-                                                    *d < max_i64_exclusive) {
+                                                    std::trunc(*d) == *d && *d >= kMinI64 &&
+                                                    *d < kMaxI64Exclusive) {
         return static_cast<std::int64_t>(*d);
     }
     return std::nullopt;

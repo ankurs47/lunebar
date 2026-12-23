@@ -32,6 +32,8 @@ struct Slot : std::enable_shared_from_this<Slot> {
             send(std::move(value));
         } catch (const std::exception& error) {
             core::log_error("widgets", "an event handler failed: {}", error.what());
+        } catch (...) {
+            core::log_error("widgets", "an event handler failed");
         }
     }
 };

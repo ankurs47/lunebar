@@ -41,7 +41,8 @@ CompiledModule compile(JSContext* ctx, const contract::EmbeddedFile& file) {
 } // namespace
 
 std::vector<CompiledModule> compile_builtins(contract::ModuleLoader modules) {
-    contract::EngineHost host(std::move(modules), [](contract::Uncaught, contract::JsError) {});
+    contract::EngineHost host(std::move(modules),
+                              [](contract::Uncaught, const contract::JsError&) {});
     EngineState state(host, {});
     const Runtime runtime;
     state.attach(runtime.context());

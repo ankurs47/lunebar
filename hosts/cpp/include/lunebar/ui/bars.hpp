@@ -51,7 +51,7 @@ public:
     [[nodiscard]] bool shown() const;
 
     /// Maps or unmaps the window; unmapped, its layer surface and exclusive zone go.
-    void show(bool shown);
+    void show(bool wanted);
     /// Takes `widget` out of whatever holds it and makes it the window's content.
     void set_content(GtkWidget* widget);
 

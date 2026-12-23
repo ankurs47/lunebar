@@ -138,8 +138,8 @@ Shaped shape(LunebarGlyph* glyph, double width, double height) {
     set_size(layout, glyph->family, lunebar::core::fitted_glyph_size(side, ink_side));
     pango_layout_get_pixel_extents(layout, &ink, nullptr);
     return {.layout = layout,
-            .x = static_cast<float>((width - ink.width) / 2.0 - ink.x),
-            .y = static_cast<float>((height - ink.height) / 2.0 - ink.y)};
+            .x = static_cast<float>(((width - ink.width) / 2.0) - ink.x),
+            .y = static_cast<float>(((height - ink.height) / 2.0) - ink.y)};
 }
 
 // The shaped layout for a box of this size, kept while the size and the context's state (scale,
@@ -183,7 +183,7 @@ void glyph_snapshot_symbolic(GtkSymbolicPaintable* paintable, GdkSnapshot* snaps
                    count > 0 ? colors[0] : GdkRGBA{0, 0, 0, 1});
 }
 
-GdkPaintableFlags glyph_flags(GdkPaintable*) {
+GdkPaintableFlags glyph_flags(GdkPaintable* /*paintable*/) {
     return static_cast<GdkPaintableFlags>(GDK_PAINTABLE_STATIC_SIZE |
                                           GDK_PAINTABLE_STATIC_CONTENTS);
 }
@@ -214,7 +214,7 @@ static void lunebar_glyph_class_init(LunebarGlyphClass* klass) {
     G_OBJECT_CLASS(klass)->finalize = glyph_finalize;
 }
 
-static void lunebar_glyph_init(LunebarGlyph*) {
+static void lunebar_glyph_init(LunebarGlyph* /*glyph*/) {
 }
 
 namespace lunebar::ui {

@@ -16,8 +16,8 @@ using contract::bindings::EventEmitter;
 
 std::chrono::milliseconds timer_delay(std::int64_t ms, bool coarse) noexcept {
     const auto limited = std::clamp<std::int64_t>(ms, 0, kLongestTimer.count());
-    constexpr std::int64_t kSecond = 1000;
-    const auto rounded = coarse ? (limited + kSecond - 1) / kSecond * kSecond : limited;
+    constexpr std::int64_t second = 1000;
+    const auto rounded = coarse ? (limited + second - 1) / second * second : limited;
     return std::chrono::milliseconds{std::min<std::int64_t>(rounded, kLongestTimer.count())};
 }
 

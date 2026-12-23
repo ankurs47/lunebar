@@ -74,14 +74,14 @@ void Registrar::register_function(std::string name, FunctionFn fn) {
     bridge_.host_->add(std::move(name), std::move(fn));
 }
 
-void Registrar::register_request(std::string name, RequestFn fn) {
+void Registrar::register_request(const std::string& name, RequestFn fn) {
     bridge_.host_->add(
         name, [bridge = &bridge_, name, fn = std::move(fn)](std::span<const Value> raw) mutable {
             return bridge->start_request(name, fn, raw);
         });
 }
 
-void Registrar::register_subscription(std::string name, SubscriptionFn fn) {
+void Registrar::register_subscription(const std::string& name, SubscriptionFn fn) {
     bridge_.host_->add(
         name, [bridge = &bridge_, name, fn = std::move(fn)](std::span<const Value> raw) mutable {
             return bridge->start_subscription(name, fn, raw);

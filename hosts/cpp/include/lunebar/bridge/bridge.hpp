@@ -59,8 +59,8 @@ public:
     explicit Registrar(Bridge& bridge) noexcept : bridge_(bridge) {}
 
     void register_function(std::string name, FunctionFn fn);
-    void register_request(std::string name, RequestFn fn);
-    void register_subscription(std::string name, SubscriptionFn fn);
+    void register_request(const std::string& name, RequestFn fn);
+    void register_subscription(const std::string& name, SubscriptionFn fn);
 
 private:
     Bridge& bridge_;

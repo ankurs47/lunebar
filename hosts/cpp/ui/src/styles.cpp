@@ -184,7 +184,7 @@ void Styles::report_errors() {
 
 // Reloads each stylesheet that depends on `changed`, then watches what they import now. By value:
 // the caller's own copy lives in the watch's callback, and `watch_files` may drop that watch.
-void Styles::reload(std::filesystem::path changed) {
+void Styles::reload(std::filesystem::path changed) { // NOLINT(performance-unnecessary-value-param)
     for (auto* sheet : sheets_->all()) {
         if (std::ranges::find(sheet->files(), changed) != sheet->files().end()) {
             sheet->load();

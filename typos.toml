@@ -1,6 +1,8 @@
 [default.extend-words]
 # MPRIS's signal is named Seeked.
 Seeked = "Seeked"
+# A clang-tidy check group: clang-analyzer-optin.*
+optin = "optin"
 # Deliberate misspellings: config.md's example error, tests/js/bars.js, api.md's example error
 # and tests/js/arguments.js, helpers.js and network.js.
 positon = "positon"

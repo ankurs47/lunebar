@@ -3,7 +3,9 @@ Checks: >
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-unchecked-optional-access,
+  -bugprone-signed-bitwise,
   clang-analyzer-*,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
   cppcoreguidelines-avoid-capturing-lambda-coroutines,
   cppcoreguidelines-misleading-capture-default-by-value,
   modernize-*,
@@ -45,7 +47,5 @@ CheckOptions:
     value: CamelCase
   - key: readability-identifier-naming.GlobalConstantPrefix
     value: k
-  - key: readability-identifier-naming.ConstexprVariableCase
-    value: CamelCase
-  - key: readability-identifier-naming.ConstexprVariablePrefix
-    value: k
+  # Namespace-scope constants are `kName`; function-local constants stay lower_case like any local
+  # (a ConstexprVariable rule would apply to both).

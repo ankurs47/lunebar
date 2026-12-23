@@ -16,7 +16,7 @@ class IconHandlers final : public contract::bindings::icons::Handlers {
 public:
     explicit IconHandlers(Bridge& bridge);
 
-    contract::Value show_icon(std::uint32_t image, std::string kind,
+    contract::Value show_icon(std::uint32_t id, std::string kind,
                               const contract::Value& value) override;
     contract::Value glyph_covered(std::uint32_t codepoint) override;
     contract::Value app_launch(std::string id, std::optional<std::string> action) override;
@@ -26,7 +26,7 @@ public:
 
 private:
     [[nodiscard]] GtkImage* image(std::uint32_t id) const;
-    void show_app(std::uint32_t id, GtkImage* image, std::string app_id);
+    void show_app(std::uint32_t id, GtkImage* target, std::string app_id);
     [[nodiscard]] core::Task<void> show_app_when_read(std::uint32_t id, std::string app_id,
                                                       std::stop_token stop);
 
