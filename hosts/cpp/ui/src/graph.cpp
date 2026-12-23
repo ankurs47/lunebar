@@ -119,7 +119,8 @@ void stroke_path(GtkSnapshot* snapshot, const Path& path, const GdkRGBA& color) 
 }
 
 void draw_reference(Graph* graph, GtkSnapshot* snapshot, const core::Plot& plot) {
-    if (!std::isfinite(graph->reference)) {
+    // Its node goes in `dispose`, which GTK may reach while a last frame is still drawn.
+    if (!std::isfinite(graph->reference) || graph->reference_node == nullptr) {
         return;
     }
     const float y = plot.y(graph->reference);
