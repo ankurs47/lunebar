@@ -15,6 +15,8 @@
 #include "lunebar/core/thread_pool.hpp"
 #include "lunebar/core/websocket.hpp"
 
+#include <glibmm/refptr.h>
+
 #include <chrono>
 #include <filesystem>
 #include <functional>
@@ -42,6 +44,7 @@ class Bridge;
     return kind == "ended" || kind == "err";
 }
 class CoreHandlers;
+class GeometryHandlers;
 class IconHandlers;
 class IoHandlers;
 class TimeHandlers;
@@ -61,6 +64,9 @@ using SubscriptionFn = std::move_only_function<std::unique_ptr<contract::Resourc
 class Registrar {
 public:
     explicit Registrar(Bridge& bridge) noexcept : bridge_(bridge) {}
+
+    /// The bridge being set up, for handlers that look at its widgets.
+    [[nodiscard]] Bridge& bridge() const noexcept { return bridge_; }
 
     void register_function(std::string name, FunctionFn fn);
     void register_request(const std::string& name, RequestFn fn);
@@ -170,6 +176,9 @@ public:
     [[nodiscard]] Gtk::Widget* find_widget(contract::HandleId id) const;
     /// As `find_widget`, but a missing widget is a `HostError::invalid`.
     [[nodiscard]] Gtk::Widget& widget(contract::HandleId id) const;
+    /// A handle for a widget the host made (a test's window): freeing it releases the widget as
+    /// one JS built.
+    [[nodiscard]] contract::HandleId add_widget(Glib::RefPtr<Gtk::Widget> widget);
 
     /// The stop token of cancel token `id`: never stopped for 0 (no owner), already stopped for a
     /// token that was freed.
@@ -202,6 +211,7 @@ private:
     contract::ResourceTable handles_;
     std::unique_ptr<contract::EngineHost> host_;
     std::unique_ptr<CoreHandlers> core_handlers_;
+    std::unique_ptr<GeometryHandlers> geometry_handlers_;
     std::unique_ptr<IconHandlers> icon_handlers_;
     std::unique_ptr<IoHandlers> io_handlers_;
     std::unique_ptr<TimeHandlers> time_handlers_;

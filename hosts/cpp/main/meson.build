@@ -1,0 +1,23 @@
+# The composition root: the one place that builds the real platform (`platform`, the QuickJS
+# `engine`, the embedded `builtins`) and hands it to the layers above, which only see `core`'s
+# interfaces. No layer check: it is allowed to reach every layer.
+main_sources = files(
+    'src/environment.cpp',
+    'src/main.cpp',
+    'src/test_host.cpp',
+)
+
+lunebar_exe = executable(
+    'lunebar',
+    main_sources,
+    include_directories: lunebar_inc,
+    dependencies: [
+        app_dep,
+        builtins_dep,
+        cli11_dep,
+        engine_dep,
+        platform_dep,
+    ],
+    cpp_args: lunebar_cpp_args + ['-DLUNEBAR_VERSION="@0@"'.format(meson.project_version())],
+    install: true,
+)

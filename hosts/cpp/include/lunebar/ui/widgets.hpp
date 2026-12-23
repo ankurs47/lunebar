@@ -38,6 +38,10 @@ void release(Gtk::Widget& widget);
 /// The handle JS holds `widget` under, if it made it.
 using WidgetId = std::move_only_function<std::optional<std::uint32_t>(Gtk::Widget&) const>;
 
+/// `{ x, width, window_width, window_height, monitor_height }` of a mapped widget in its window,
+/// as the JS layer places dropdowns by it; null for one that is not mapped.
+[[nodiscard]] contract::Value geometry(Gtk::Widget& widget);
+
 /// `{ id, type, sensitive, classes, visible, text, ellipsized, tooltip, xalign, cell, hexpand,
 /// checked, children }` for `widget` and everything under it, for tests to look at.
 [[nodiscard]] contract::Value inspect(Gtk::Widget& widget, const WidgetId& id_of);

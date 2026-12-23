@@ -9,7 +9,10 @@ namespace lunebar::platform {
 /// GLib main loop that `scheduler` runs on.
 class GioProcessExecutor final : public core::ProcessExecutor {
 public:
-    explicit GioProcessExecutor(core::Scheduler& scheduler) noexcept : scheduler_(scheduler) {}
+    /// `child_env` is set in every child's environment before the spec's own: what the bar took
+    /// out of its environment for itself and the user's programs still need (`GTK_THEME`).
+    explicit GioProcessExecutor(core::Scheduler& scheduler, core::StringPairs child_env = {})
+        : scheduler_(scheduler), child_env_(std::move(child_env)) {}
 
     [[nodiscard]] core::Task<core::ProcessOutput>
     run(core::ProcessSpec spec, std::chrono::milliseconds timeout, std::stop_token stop) override;
@@ -23,6 +26,7 @@ public:
 
 private:
     core::Scheduler& scheduler_;
+    core::StringPairs child_env_;
 };
 
 } // namespace lunebar::platform

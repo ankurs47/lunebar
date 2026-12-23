@@ -185,7 +185,7 @@ jobs:
       - name: Check C++ formatting
         if: matrix.name == 'gcc'
         run: |
-          find hosts/cpp/include hosts/cpp/core hosts/cpp/contract hosts/cpp/engine hosts/cpp/builtins hosts/cpp/platform hosts/cpp/testing hosts/cpp/bridge hosts/cpp/ui \
+          find hosts/cpp/include hosts/cpp/core hosts/cpp/contract hosts/cpp/engine hosts/cpp/builtins hosts/cpp/platform hosts/cpp/testing hosts/cpp/bridge hosts/cpp/ui hosts/cpp/app hosts/cpp/main \
             \( -name '*.hpp' -o -name '*.cpp' \) ! -path '*/generated/*' -print0 \
             | xargs -0 clang-format --dry-run --Werror
       - name: Configure and build (${{ matrix.name }})
@@ -199,6 +199,18 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=1
         run: meson test -C hosts/cpp/build-${{ matrix.name }} --print-errorlogs
+      # How far the C++ host is from the Rust one: the same JS tests, run by the same runner. Not a
+      # gate until the host has every layer (a test that needs a layer that is not there yet fails);
+      # the count goes in the job summary, and a module that crashes or hangs shows in it.
+      - name: Report the JS test pass counts (${{ matrix.name }})
+        if: matrix.name == 'gcc'
+        continue-on-error: true
+        run: |
+          status=0
+          tests/js/run.py hosts/cpp/build-${{ matrix.name }}/main/lunebar > js-tests.log 2>&1 || status=$?
+          { echo '### JS tests on the C++ host (no display: the widget tests skip)'; echo; tail -1 js-tests.log; } >> "$GITHUB_STEP_SUMMARY"
+          tail -1 js-tests.log
+          exit "$status"
 
   # clang-tidy over the C++ host. Any finding fails the job (`-warnings-as-errors='*'`), and the job
   # summary counts them per check. A run that cannot happen (no compile database, no config, a
@@ -228,7 +240,7 @@ jobs:
           # Keep run-clang-tidy's status for the end: the summary is written either way.
           status=0
           run-clang-tidy -quiet -warnings-as-errors='*' -p build-tidy -j"$(nproc)" \
-            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|app|testing|pick)/(src|tests)/.*\.cpp$' \
+            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|app|main|testing|pick)/(src|tests)/.*\.cpp$' \
             > "$RUNNER_TEMP/tidy.txt" 2>&1 || status=$?
           grep -E '^[^ ]+:[0-9]+:[0-9]+: (warning|error): ' "$RUNNER_TEMP/tidy.txt" |
             sort -u > "$RUNNER_TEMP/findings.txt" || true

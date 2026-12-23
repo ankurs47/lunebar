@@ -5,6 +5,7 @@
 #include "lunebar/core/log.hpp"
 
 #include "core_handlers.hpp"
+#include "geometry_handlers.hpp"
 #include "icon_handlers.hpp"
 #include "io_handlers.hpp"
 #include "resources.hpp"
@@ -51,6 +52,8 @@ void Bridge::install_host_functions() {
     core_handlers_ = std::make_unique<CoreHandlers>(*this);
     Registrar registrar(*this);
     contract::bindings::core::register_handlers(registrar, *core_handlers_);
+    geometry_handlers_ = std::make_unique<GeometryHandlers>(*this);
+    contract::bindings::geometry::register_handlers(registrar, *geometry_handlers_);
     icon_handlers_ = std::make_unique<IconHandlers>(*this);
     contract::bindings::icons::register_handlers(registrar, *icon_handlers_);
     io_handlers_ = std::make_unique<IoHandlers>(*this);
@@ -122,6 +125,10 @@ Gtk::Widget& Bridge::widget(contract::HandleId id) const {
         return *found;
     }
     throw contract::HostError::invalid(std::format("no widget {}", id));
+}
+
+contract::HandleId Bridge::add_widget(Glib::RefPtr<Gtk::Widget> widget) {
+    return handles_.insert(std::make_unique<WidgetResource>(std::move(widget)));
 }
 
 std::stop_token Bridge::token_stop(contract::Token id) const {

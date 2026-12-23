@@ -25,7 +25,8 @@ namespace {
 
 constexpr gsize kChunk = gsize{64} * 1024;
 
-Glib::RefPtr<Gio::Subprocess> launch(const ProcessSpec& spec, bool pipe_stdin) {
+Glib::RefPtr<Gio::Subprocess> launch(const ProcessSpec& spec, bool pipe_stdin,
+                                     const core::StringPairs& child_env) {
     if (spec.argv.empty()) {
         throw core::Error::invalid_argument("argv is empty");
     }
@@ -36,6 +37,10 @@ Glib::RefPtr<Gio::Subprocess> launch(const ProcessSpec& spec, bool pipe_stdin) {
     auto launcher = Gio::SubprocessLauncher::create(flags);
     if (!spec.inherit_env) {
         launcher->set_environ({});
+    } else {
+        for (const auto& [name, value] : child_env) {
+            launcher->setenv(name, value, true);
+        }
     }
     for (const auto& [name, value] : spec.env) {
         launcher->setenv(name, value, true);
@@ -254,7 +259,7 @@ std::unique_ptr<core::ProcessStream> GioProcessExecutor::spawn(const ProcessSpec
     auto session = std::make_shared<Session>();
     session->callbacks = std::move(callbacks);
     try {
-        session->process = launch(spec, spec.stdin_pipe);
+        session->process = launch(spec, spec.stdin_pipe, child_env_);
     } catch (const Glib::Error& error) {
         if (!program_not_found(error)) {
             throw error_from_glib(error);
@@ -273,7 +278,11 @@ void GioProcessExecutor::spawn_detached(const std::vector<std::string>& argv) {
     try {
         const auto flags =
             Gio::Subprocess::Flags::STDOUT_SILENCE | Gio::Subprocess::Flags::STDERR_SILENCE;
-        auto process = Gio::Subprocess::create(argv, flags);
+        auto launcher = Gio::SubprocessLauncher::create(flags);
+        for (const auto& [name, value] : child_env_) {
+            launcher->setenv(name, value, true);
+        }
+        auto process = launcher->spawn(argv);
         // The wait keeps the child's object alive until it exits, so it is reaped.
         process->wait_async([process](Glib::RefPtr<Gio::AsyncResult>&) {});
     } catch (const Glib::Error& error) {
@@ -290,7 +299,7 @@ GioProcessExecutor::run(ProcessSpec spec, std::chrono::milliseconds timeout, std
     try {
         // Always a stdin pipe: GIO takes input only with one, and `communicate` closes it, so a
         // child given no input reads end-of-file.
-        process = launch(spec, true);
+        process = launch(spec, true, child_env_);
     } catch (const Glib::Error& error) {
         throw error_from_glib(error);
     }
