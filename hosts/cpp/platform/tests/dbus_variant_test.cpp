@@ -15,7 +15,6 @@ OwnedVariant parse(const char* type, const char* text) {
         g_error_free(error);
     }
     REQUIRE(variant);
-    g_variant_ref_sink(variant.get());
     return variant;
 }
 
@@ -124,4 +123,22 @@ TEST_CASE("arguments are matched to the signatures", "[platform][dbus]") {
           "takes 1 argument, not 2");
     CHECK(arguments(values, std::vector<std::string>{"i", "(("}).error() == "a bad signature: ((");
     CHECK(arguments({}, {}).has_value());
+}
+
+TEST_CASE("a string GLib would refuse is refused first", "[platform][dbus]") {
+    const Json surrogate = std::string("\xED\xA0\x80"); // what a lone `\uD800` encodes to
+    const Json with_nul = std::string("a\0b", 3);
+    for (const auto* type : {"s", "o", "g"}) {
+        CAPTURE(type);
+        CHECK(refused(surrogate, type).ends_with(std::string(" doesn't fit D-Bus type ") + type));
+        CHECK(refused(with_nul, type).ends_with(std::string(" doesn't fit D-Bus type ") + type));
+    }
+    // Shown in a message that names the whole value, not thrown on.
+    CHECK(refused(Json::array({surrogate}), "(ss)").ends_with(" doesn't have 2 items"));
+}
+
+TEST_CASE("a signature with a NUL in it is bad", "[platform][dbus]") {
+    const std::vector<Json> values{1};
+    const std::vector<std::string> signatures{std::string("i\0((", 4)};
+    CHECK(arguments(values, signatures).error().starts_with("a bad signature"));
 }

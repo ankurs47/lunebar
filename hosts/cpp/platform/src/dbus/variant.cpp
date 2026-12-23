@@ -76,9 +76,14 @@ Json list(GVariant* value) {
     return items;
 }
 
+// JS can hand over a string that is not UTF-8 (a lone surrogate), which `dump` would throw on.
+std::string shown(const Json& value) {
+    return value.dump(-1, ' ', false, Json::error_handler_t::replace);
+}
+
 Result wrong(const Json& value, const GVariantType* type) {
     return std::unexpected(
-        std::format("{} doesn't fit D-Bus type {}", value.dump(), type_name(type)));
+        std::format("{} doesn't fit D-Bus type {}", shown(value), type_name(type)));
 }
 
 template <typename Narrow> std::optional<Narrow> fits(const Json& value) {
@@ -138,6 +143,11 @@ Result text_variant(const Json& value, const GVariantType* type, char code) {
         return wrong(value, type);
     }
     const auto text = value.get<std::string>();
+    // GLib wants UTF-8 without a NUL, and says so with a critical and a null; the length form
+    // refuses a NUL as well.
+    if (g_utf8_validate(text.data(), static_cast<gssize>(text.size()), nullptr) == 0) {
+        return wrong(value, type);
+    }
     if (code == 'o') {
         return g_variant_is_object_path(text.c_str()) != 0
                    ? Result(own(g_variant_new_object_path(text.c_str())))
@@ -219,7 +229,7 @@ Result array_of(const Json& value, const GVariantType* type) {
     std::vector<OwnedVariant> items;
     if (g_variant_type_is_dict_entry(element) != 0) {
         if (!value.is_object()) {
-            return std::unexpected(std::format("{} is not an object", value.dump()));
+            return std::unexpected(std::format("{} is not an object", shown(value)));
         }
         for (const auto& [key, entry] : value.items()) {
             auto name = dictionary_key(key, g_variant_type_key(element));
@@ -234,7 +244,7 @@ Result array_of(const Json& value, const GVariantType* type) {
         }
     } else {
         if (!value.is_array()) {
-            return std::unexpected(std::format("{} is not an array", value.dump()));
+            return std::unexpected(std::format("{} is not an array", shown(value)));
         }
         for (const auto& item : value) {
             auto inner = from_json(item, element);
@@ -254,14 +264,14 @@ Result array_of(const Json& value, const GVariantType* type) {
 
 Result tuple_of(const Json& value, const GVariantType* type) {
     if (!value.is_array()) {
-        return std::unexpected(std::format("{} is not an array", value.dump()));
+        return std::unexpected(std::format("{} is not an array", shown(value)));
     }
     std::vector<const GVariantType*> types;
     for (const auto* at = g_variant_type_first(type); at != nullptr; at = g_variant_type_next(at)) {
         types.push_back(at);
     }
     if (value.size() != types.size()) {
-        return std::unexpected(std::format("{} doesn't have {} items", value.dump(), types.size()));
+        return std::unexpected(std::format("{} doesn't have {} items", shown(value), types.size()));
     }
     std::vector<OwnedVariant> items;
     for (std::size_t i = 0; i < types.size(); ++i) {
@@ -352,7 +362,9 @@ std::expected<OwnedVariant, std::string> arguments(std::span<const Json> values,
     }
     std::vector<OwnedVariant> items;
     for (std::size_t i = 0; i < values.size(); ++i) {
-        if (g_variant_type_string_is_valid(signatures[i].c_str()) == 0) {
+        // `c_str` ends at a NUL, which would let `"i\0(("` pass as `"i"`.
+        if (signatures[i].contains('\0') ||
+            g_variant_type_string_is_valid(signatures[i].c_str()) == 0) {
             return std::unexpected(std::format("a bad signature: {}", signatures[i]));
         }
         auto item = from_json(values[i], G_VARIANT_TYPE(signatures[i].c_str()));
