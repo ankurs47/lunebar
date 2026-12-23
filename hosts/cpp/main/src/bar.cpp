@@ -268,9 +268,9 @@ private:
             return;
         }
         tasks_.spawn(
-            [](std::stop_token stop, Bar* bar, wl_display* display) -> core::Task<void> {
+            [](std::stop_token stop, Bar* bar, wl_display* wayland) -> core::Task<void> {
                 co_await bar->environment_.compositor().start(
-                    bar->environment_.scheduler(), display, env_or_empty("LUNEBAR_CAPS"), stop);
+                    bar->environment_.scheduler(), wayland, env_or_empty("LUNEBAR_CAPS"), stop);
                 // `bar.caps` is read when a config runs: after the capabilities are known.
                 bar->environment_.services().set_caps(bar->environment_.compositor().caps());
                 bar->app_->start_first_runtime();
