@@ -29,6 +29,17 @@ TEST_CASE("what is not an object or has no usable id has none", "[core][frame_id
     }
 }
 
+TEST_CASE("a malformed number or an unpaired surrogate is not an id", "[core][frame_id]") {
+    for (const char* text : {R"({"id": 01})", R"({"id": 1e+})", R"({"id": 1.})", R"({"id": -})",
+                             R"({"id": 1x})", R"({"id": 1e})", R"({"id": "\ud800"})",
+                             R"({"id": "\udc00"})", R"({"id": "\ud800\u0041"})"}) {
+        CHECK_FALSE(find_frame_id(text, "id"));
+    }
+    CHECK(find_frame_id(R"({"id":0})", "id") == FrameId(0.0));
+    CHECK(find_frame_id(R"({"id": 1.5E+2 })", "id") == FrameId(150.0));
+    CHECK(find_frame_id(R"({"id":-0.25,"x":1})", "id") == FrameId(-0.25));
+}
+
 TEST_CASE("the scan stops at the id, so a broken rest still has one", "[core][frame_id]") {
     CHECK(find_frame_id(R"({"id": 1, broken)", "id") == FrameId(1.0));
 }

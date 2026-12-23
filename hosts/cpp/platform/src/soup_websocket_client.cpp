@@ -30,6 +30,8 @@ struct Session : std::enable_shared_from_this<Session> {
     core::ScopedTimer timeout;
     std::vector<gulong> handlers;
     std::string last_error;
+    /// The largest incoming message, in bytes; 0 keeps libsoup's own limit.
+    std::uint32_t max_message_bytes = 0;
     bool timed_out = false;
     bool closed = false;
     bool ended = false;
@@ -55,7 +57,11 @@ struct Session : std::enable_shared_from_this<Session> {
             soup_websocket_connection_get_state(connection.get()) != SOUP_WEBSOCKET_STATE_OPEN) {
             throw core::Error::failed("the connection is closed");
         }
-        soup_websocket_connection_send_text(connection.get(), std::string(text).c_str());
+        // By length: `send_text` stops at a NUL, which a message may hold.
+        const std::unique_ptr<GBytes, decltype(&g_bytes_unref)> bytes(
+            g_bytes_new(text.data(), text.size()), g_bytes_unref);
+        soup_websocket_connection_send_message(connection.get(), SOUP_WEBSOCKET_DATA_TEXT,
+                                               bytes.get());
     }
 
     void opened(GObject* source, GAsyncResult* result) {
@@ -73,6 +79,10 @@ struct Session : std::enable_shared_from_this<Session> {
             return;
         }
         connection = std::move(made);
+        if (max_message_bytes > 0) {
+            soup_websocket_connection_set_max_incoming_payload_size(connection.get(),
+                                                                    max_message_bytes);
+        }
         soup_websocket_connection_set_keepalive_interval(connection.get(),
                                                          SoupWebSocketClient::kKeepaliveSeconds);
         soup_websocket_connection_set_keepalive_pong_timeout(
@@ -155,6 +165,7 @@ SoupWebSocketClient::connect(core::WebSocketRequest request, core::WebSocketCall
                                             .timeout = {}});
     auto session = std::make_shared<Session>();
     session->callbacks = std::move(callbacks);
+    session->max_message_bytes = request.max_message_bytes;
     session->timeout = core::ScopedTimer(
         scheduler_, scheduler_.after(kConnectTimeout, [weak = std::weak_ptr(session)] {
             if (const auto pending = weak.lock()) {

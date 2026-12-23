@@ -50,14 +50,11 @@ public:
             return true;
         }
         if (peek() == '-' || std::isdigit(static_cast<unsigned char>(peek())) != 0) {
-            double number = 0;
-            const auto* end = text_.data() + text_.size();
-            const auto parsed = std::from_chars(text_.data() + at_, end, number);
-            if (parsed.ec != std::errc()) {
+            double value = 0;
+            if (!number(value)) {
                 return false;
             }
-            at_ = static_cast<std::size_t>(parsed.ptr - text_.data());
-            out = number;
+            out = value;
             return true;
         }
         return skip_value();
@@ -94,6 +91,47 @@ private:
         while (at_ < text_.size() && std::isspace(static_cast<unsigned char>(text_[at_])) != 0) {
             ++at_;
         }
+    }
+
+    [[nodiscard]] bool digit() const {
+        return std::isdigit(static_cast<unsigned char>(peek())) != 0;
+    }
+
+    bool digits() {
+        if (!digit()) {
+            return false;
+        }
+        while (digit()) {
+            ++at_;
+        }
+        return true;
+    }
+
+    // A JSON number: `-? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?`, and then the end of
+    // the token, so `01`, `1e+` and `1x` are not ids.
+    bool number(double& out) {
+        const auto start = at_;
+        eat('-');
+        if (!eat('0') && !digits()) {
+            return false;
+        }
+        if (eat('.') && !digits()) {
+            return false;
+        }
+        if (eat('e') || eat('E')) {
+            if (!eat('+')) {
+                eat('-');
+            }
+            if (!digits()) {
+                return false;
+            }
+        }
+        if (at_ < text_.size() &&
+            std::string_view(",}] \t\r\n").find(text_[at_]) == std::string_view::npos) {
+            return false;
+        }
+        const auto* begin = text_.data() + start;
+        return std::from_chars(begin, text_.data() + at_, out).ec == std::errc();
     }
 
     // A number, `true`, `false` or `null`: up to the next structural character.
@@ -204,6 +242,10 @@ private:
                 return false;
             }
             code = 0x10000 + ((code - 0xD800) << 10U) + (low - 0xDC00);
+        }
+        // A surrogate left alone (no partner, or a low one) is not a character.
+        if (code >= 0xD800 && code < 0xE000) {
+            return false;
         }
         append_utf8(out, code);
         return true;

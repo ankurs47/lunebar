@@ -976,7 +976,7 @@ private:
                 if (text == "bye") {
                     soup_websocket_connection_close(peer, 1000, nullptr);
                 } else {
-                    soup_websocket_connection_send_text(peer, text.c_str());
+                    soup_websocket_connection_send_message(peer, SOUP_WEBSOCKET_DATA_TEXT, bytes);
                 }
             }),
             nullptr);
@@ -1121,6 +1121,31 @@ TEST_CASE("a websocket connects, sends and receives text, and ends when the peer
     REQUIRE(loop.pump([&socket] { return socket.ended.has_value(); }));
     CHECK_FALSE(socket.ended->has_value());
     CHECK_THROWS_AS(connection->send("late"), Error);
+}
+
+TEST_CASE("a websocket keeps a NUL in a message, and closes on one over its limit",
+          "[platform][websocket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient http(sched, "lunebar-test", std::nullopt);
+    platform::SoupWebSocketClient client(sched, http);
+    LocalServer server;
+    Socket socket;
+
+    const auto connection = client.connect(
+        {.url = ws_url(server, "/ws"), .headers = {}, .protocols = {}, .max_message_bytes = 1024},
+        socket.callbacks());
+    REQUIRE(loop.pump([&socket] { return socket.ready.has_value(); }));
+    const std::string with_nul("a\0b", 3);
+    connection->send(with_nul);
+    REQUIRE(loop.pump([&socket] { return !socket.messages.empty(); }));
+    CHECK(socket.messages == std::vector<std::string>{with_nul});
+
+    // The server echoes it back, over the 1 KiB this side accepts.
+    connection->send(std::string(2000, 'x'));
+    REQUIRE(loop.pump([&socket] { return socket.ended.has_value(); }));
+    CHECK(socket.ended->has_value());
+    CHECK(socket.messages.size() == 1);
 }
 
 TEST_CASE("a websocket that cannot connect says why, and a destroyed one reports nothing",
