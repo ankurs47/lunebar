@@ -56,6 +56,9 @@ public:
 
 /// The installed apps by `app_id`, read on the thread pool at first use and again after
 /// `changed()`. A read goes on whether or not anyone still waits for it.
+///
+/// A read already running on a worker cannot be interrupted, and it uses `source`: destroy the
+/// pool (which joins its workers) before the source, so declare the source first.
 class AppIndex {
 public:
     AppIndex(AppSource& source, ThreadPool& pool, Scheduler& scheduler)
@@ -91,6 +94,7 @@ private:
     Scheduler& scheduler_;
     State state_ = State::Unread;
     bool dirty_ = false;
+    std::uint64_t generation_ = 0; // bumped by `fake`, which a read under way must not undo
     std::vector<AppEntry> entries_;
     ReadyGate gate_;
     TaskScope scope_; // last: stopped first, before what the read uses goes

@@ -48,6 +48,10 @@ const AppEntry* find_app(const std::vector<AppEntry>& entries, std::string_view 
 void AppIndex::fake(std::vector<AppEntry> entries) {
     entries_ = std::move(entries);
     state_ = State::Read;
+    // A read under way is for the real apps: it must neither replace these nor be waited for.
+    ++generation_;
+    dirty_ = false;
+    gate_.mark_ready();
 }
 
 std::optional<std::optional<AppEntry>> AppIndex::lookup_now(std::string_view app_id) {
@@ -86,14 +90,22 @@ void AppIndex::changed() {
 // during the read made it stale: it reads again before anyone is told.
 Task<void> AppIndex::read() {
     while (true) {
+        const auto generation = generation_;
         std::vector<AppEntry> entries;
         try {
             entries = co_await pool_.run(scheduler_, scope_.stop_token(),
                                          [this] { return source_.read(); });
         } catch (const Error& error) {
-            state_ = State::Unread;
-            gate_.mark_failed(error);
+            // A change noted during this read is moot: the next read starts from scratch.
+            dirty_ = false;
+            if (generation == generation_) {
+                state_ = State::Unread;
+                gate_.mark_failed(error);
+            }
             throw;
+        }
+        if (generation != generation_) {
+            co_return; // `fake` has answered for this read
         }
         if (dirty_) {
             dirty_ = false;

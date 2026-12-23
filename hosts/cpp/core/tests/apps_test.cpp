@@ -25,8 +25,9 @@ std::string found_id(const std::vector<AppEntry>& entries, std::string_view app_
 
 struct Fixture {
     testing::FakeScheduler scheduler;
-    core::ThreadPool pool{1};
+    // Before the pool: a read still running on its worker uses the source until the pool joins.
     testing::FakeAppSource source;
+    core::ThreadPool pool{1};
     core::AppIndex index{source, pool, scheduler};
     core::TaskScope scope;
 
@@ -114,6 +115,32 @@ TEST_CASE("a change during a read has it start over, and still answers", "[core]
     f.settle();
     CHECK(f.answers == std::vector<std::string>{"code"});
     CHECK(f.source.reads() >= 2);
+}
+
+TEST_CASE("a failed read forgets the change that came during it", "[core][apps]") {
+    Fixture f;
+    f.source.fail(core::Error::failed("no apps"));
+    CHECK_FALSE(f.index.lookup_now("code")); // starts the read
+    f.index.changed();                       // while it runs
+    f.settle();
+    f.source.succeed();
+    f.source.set({app("code")});
+    f.ask("code");
+    f.settle();
+    CHECK(f.answers == std::vector<std::string>{"code"});
+    // The read that failed, and the one that worked; not a third for a change it had outlived.
+    CHECK(f.source.reads() == 2);
+}
+
+TEST_CASE("faking the apps during a read is not undone by it", "[core][apps]") {
+    Fixture f;
+    f.source.set({app("real")});
+    CHECK_FALSE(f.index.lookup_now("faked")); // starts the read of the real apps
+    f.index.fake({app("faked")});
+    REQUIRE(f.scheduler.wait_and_drain(2s));
+    f.scheduler.run_until_idle();
+    CHECK(f.index.lookup_now("faked")->has_value());
+    CHECK_FALSE(f.index.lookup_now("real")->has_value());
 }
 
 TEST_CASE("a lookup that is stopped does not stop the read", "[core][apps]") {

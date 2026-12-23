@@ -55,9 +55,10 @@ void GioAppLauncher::launch(std::string_view id, std::optional<std::string_view>
     if (!info) {
         throw core::Error::failed(std::format("no app '{}'", id));
     }
+    const auto context = context_ ? context_() : Glib::RefPtr<Gio::AppLaunchContext>();
     if (!action) {
         try {
-            if (!info->launch(std::vector<Glib::RefPtr<Gio::File>>{})) {
+            if (!info->launch(std::vector<Glib::RefPtr<Gio::File>>{}, context)) {
                 throw core::Error::failed(std::format("{} did not start", id));
             }
         } catch (const Glib::Error& error) {
@@ -70,7 +71,7 @@ void GioAppLauncher::launch(std::string_view id, std::optional<std::string_view>
     if (std::ranges::find(actions, Glib::ustring(std::string(*action))) == actions.end()) {
         throw core::Error::failed(std::format("{} has no action '{}'", id, *action));
     }
-    info->launch_action(std::string(*action));
+    info->launch_action(std::string(*action), context);
 }
 
 AppChangeWatcher::AppChangeWatcher(std::function<void()> on_change)

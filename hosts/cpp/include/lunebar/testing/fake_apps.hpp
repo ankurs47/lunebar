@@ -20,15 +20,29 @@ public:
     }
     [[nodiscard]] int reads() const { return reads_.load(); }
 
+    /// Makes reads fail until `succeed`.
+    void fail(core::Error error) {
+        const std::scoped_lock lock(mutex_);
+        failure_ = std::move(error);
+    }
+    void succeed() {
+        const std::scoped_lock lock(mutex_);
+        failure_.reset();
+    }
+
     [[nodiscard]] std::vector<core::AppEntry> read() override {
         reads_.fetch_add(1);
         const std::scoped_lock lock(mutex_);
+        if (failure_) {
+            throw *failure_;
+        }
         return entries_;
     }
 
 private:
     std::mutex mutex_;
     std::vector<core::AppEntry> entries_;
+    std::optional<core::Error> failure_;
     std::atomic<int> reads_ = 0;
 };
 
