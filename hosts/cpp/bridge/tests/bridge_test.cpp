@@ -2,6 +2,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/platform/dbus/bus.hpp"
 #include "lunebar/testing/fake_apps.hpp"
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_http_client.hpp"
@@ -346,6 +347,7 @@ struct Fixture {
     core::AppIndex apps{shared_app_source, pool, scheduler};
     testing::FakeAppLauncher launcher;
     services::Registry services;
+    platform::dbus::Buses buses;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -373,6 +375,7 @@ struct Fixture {
             .apps = apps,
             .launcher = launcher,
             .services = services,
+            .buses = buses,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",

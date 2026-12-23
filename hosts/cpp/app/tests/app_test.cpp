@@ -1,6 +1,7 @@
 #include "lunebar/app/app.hpp"
 #include "lunebar/core/error.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/platform/dbus/bus.hpp"
 #include "lunebar/testing/fake_apps.hpp"
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_http_client.hpp"
@@ -47,6 +48,7 @@ struct Fixture : app::ConfigObserver {
     core::AppIndex apps{app_source, pool, scheduler};
     testing::FakeAppLauncher launcher;
     services::Registry services;
+    platform::dbus::Buses buses;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
     testing::FakeWebSocketClient websockets;
@@ -98,6 +100,7 @@ struct Fixture : app::ConfigObserver {
             .apps = apps,
             .launcher = launcher,
             .services = services,
+            .buses = buses,
             .info = {},
             .files = files.back(),
             .make_engine =

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lunebar/bridge/bridge.hpp"
+#include "lunebar/platform/dbus/bus.hpp"
 #include "lunebar/platform/gio_apps.hpp"
 #include "lunebar/platform/gio_file_watcher.hpp"
 #include "lunebar/platform/gio_process_executor.hpp"
@@ -80,6 +81,7 @@ private:
     core::AppIndex apps_;
     platform::GioAppLauncher launcher_;
     services::Registry services_;
+    platform::dbus::Buses buses_;
 };
 
 } // namespace lunebar::app
