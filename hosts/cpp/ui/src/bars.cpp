@@ -3,8 +3,8 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/widgets.hpp"
 
-#include <gtk/gtk.h>
 #include <gtk4-layer-shell.h>
+#include <gtkmm/applicationwindow.h>
 
 #include <algorithm>
 #include <format>
@@ -63,72 +63,70 @@ std::vector<std::string> strings_of(const Value& value) {
     return out;
 }
 
-std::vector<GdkMonitor*> monitors() {
-    std::vector<GdkMonitor*> found;
-    GdkDisplay* display = gdk_display_get_default();
-    if (display == nullptr) {
+std::vector<Glib::RefPtr<Gdk::Monitor>> monitors() {
+    std::vector<Glib::RefPtr<Gdk::Monitor>> found;
+    const auto display = Gdk::Display::get_default();
+    if (!display) {
         return found;
     }
-    GListModel* list = gdk_display_get_monitors(display);
-    for (guint i = 0; i < g_list_model_get_n_items(list); ++i) {
-        auto* monitor = GDK_MONITOR(g_list_model_get_item(list, i));
-        found.push_back(monitor);
-        g_object_unref(monitor); // the list keeps it
+    const auto list = display->get_monitors();
+    for (guint i = 0; i < list->get_n_items(); ++i) {
+        found.push_back(std::dynamic_pointer_cast<Gdk::Monitor>(list->get_object(i)));
     }
     return found;
 }
 
-std::string text(const char* field) {
-    return field != nullptr ? field : "";
+Value fields_of(const Glib::RefPtr<Gdk::Monitor>& monitor) {
+    return Value::object({{"connector", Value(std::string(monitor->get_connector()))},
+                          {"make", Value(std::string(monitor->get_manufacturer()))},
+                          {"model", Value(std::string(monitor->get_model()))},
+                          {"description", Value(std::string(monitor->get_description()))}});
 }
 
-Value fields_of(GdkMonitor* monitor) {
-    return Value::object({{"connector", Value(text(gdk_monitor_get_connector(monitor)))},
-                          {"make", Value(text(gdk_monitor_get_manufacturer(monitor)))},
-                          {"model", Value(text(gdk_monitor_get_model(monitor)))},
-                          {"description", Value(text(gdk_monitor_get_description(monitor)))}});
-}
-
-void place_on_layer(GtkWindow* window, const core::WindowOptions& options, GdkMonitor* monitor) {
-    gtk_layer_init_for_window(window);
-    gtk_layer_set_namespace(window, options.namespace_name.c_str());
-    gtk_layer_set_monitor(window, monitor);
-    gtk_layer_set_layer(window, shell_layer(options.layer));
-    gtk_layer_set_keyboard_mode(window, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
+// gtk4-layer-shell has no gtkmm binding: its calls take the C windows.
+void place_on_layer(Gtk::Window& window, const core::WindowOptions& options,
+                    const Glib::RefPtr<Gdk::Monitor>& monitor) {
+    auto* const c_window = window.gobj();
+    gtk_layer_init_for_window(c_window);
+    gtk_layer_set_namespace(c_window, options.namespace_name.c_str());
+    gtk_layer_set_monitor(c_window, monitor->gobj());
+    gtk_layer_set_layer(c_window, shell_layer(options.layer));
+    gtk_layer_set_keyboard_mode(c_window, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
     // Report a closed surface instead of letting gtk-layer-shell remap it on another output.
-    gtk_layer_set_respect_close(window, true);
+    gtk_layer_set_respect_close(c_window, true);
 }
 
-void anchor_to_edges(GtkWindow* window, const core::WindowOptions& options) {
+void anchor_to_edges(Gtk::Window& window, const core::WindowOptions& options) {
+    auto* const c_window = window.gobj();
     gtk_layer_set_anchor(
-        window, options.bottom ? GTK_LAYER_SHELL_EDGE_BOTTOM : GTK_LAYER_SHELL_EDGE_TOP, true);
-    gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_LEFT, true);
-    gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_RIGHT, true);
+        c_window, options.bottom ? GTK_LAYER_SHELL_EDGE_BOTTOM : GTK_LAYER_SHELL_EDGE_TOP, true);
+    gtk_layer_set_anchor(c_window, GTK_LAYER_SHELL_EDGE_LEFT, true);
+    gtk_layer_set_anchor(c_window, GTK_LAYER_SHELL_EDGE_RIGHT, true);
     constexpr std::array edges{GTK_LAYER_SHELL_EDGE_TOP, GTK_LAYER_SHELL_EDGE_RIGHT,
                                GTK_LAYER_SHELL_EDGE_BOTTOM, GTK_LAYER_SHELL_EDGE_LEFT};
     for (std::size_t i = 0; i < edges.size(); ++i) {
-        gtk_layer_set_margin(window, edges[i], options.margin[i]);
+        gtk_layer_set_margin(c_window, edges[i], options.margin[i]);
     }
 }
 
 // The zone covers both vertical margins: the compositor adds the anchored edge's,
 // gtk-layer-shell's automatic zone the far edge's.
-void reserve_space(GtkWindow* window, const core::WindowOptions& options) {
+void reserve_space(Gtk::Window& window, const core::WindowOptions& options) {
     if (options.exclusive) {
-        gtk_layer_auto_exclusive_zone_enable(window);
+        gtk_layer_auto_exclusive_zone_enable(window.gobj());
     } else {
-        gtk_layer_set_exclusive_zone(window, 0);
+        gtk_layer_set_exclusive_zone(window.gobj(), 0);
     }
 }
 
-void size_and_classes(GtkWindow* window, const core::WindowOptions& options) {
+void size_and_classes(Gtk::Window& window, const core::WindowOptions& options) {
     // Without a height, 1 rather than GTK's 200 px default, so the window takes its content's
     // minimum height: whatever CSS gives it.
-    gtk_window_set_default_size(window, -1, options.height > 0 ? options.height : 1);
+    window.set_default_size(-1, options.height > 0 ? options.height : 1);
     // Added to the classes GTK gives a window, not assigned over them: replacing them left a bar
     // unmapped after its output was replugged on Sway.
     for (const auto& css_class : options.classes) {
-        gtk_widget_add_css_class(GTK_WIDGET(window), css_class.c_str());
+        window.add_css_class(css_class);
     }
 }
 
@@ -155,26 +153,26 @@ core::Placement placement_from_value(const Value& value) {
 
 Value describe_outputs() {
     contract::ValueArray outputs;
-    for (auto* monitor : monitors()) {
-        if (gdk_monitor_get_connector(monitor) != nullptr) {
+    for (const auto& monitor : monitors()) {
+        if (!monitor->get_connector().empty()) {
             outputs.push_back(fields_of(monitor));
         }
     }
     return Value::array(std::move(outputs));
 }
 
-GdkMonitor* find_monitor(std::string_view connector) {
+Glib::RefPtr<Gdk::Monitor> find_monitor(std::string_view connector) {
     const auto all = monitors();
-    const auto found = std::ranges::find_if(all, [connector](GdkMonitor* monitor) {
+    const auto found = std::ranges::find_if(all, [connector](const auto& monitor) {
         // A monitor with no connector never matches, not even the empty name.
-        const char* name = gdk_monitor_get_connector(monitor);
-        return name != nullptr && name == connector;
+        const std::string name = monitor->get_connector();
+        return !name.empty() && name == connector;
     });
     return found == all.end() ? nullptr : *found;
 }
 
 Value describe_output(std::string_view connector) {
-    if (auto* monitor = find_monitor(connector)) {
+    if (const auto monitor = find_monitor(connector)) {
         return fields_of(monitor);
     }
     return Value::object({{"connector", Value(std::string(connector))}});
@@ -190,27 +188,24 @@ std::string output_label(const Value& output) {
     return name.empty() ? get("connector") : std::format("{} ({})", get("connector"), name);
 }
 
-BarWindow::BarWindow(GtkApplication* app, const core::Placement& placement, GdkMonitor* monitor)
-    : window_(app != nullptr ? GTK_WINDOW(gtk_application_window_new(app))
-                             : GTK_WINDOW(gtk_window_new())),
+BarWindow::BarWindow(const Glib::RefPtr<Gtk::Application>& app, const core::Placement& placement,
+                     const Glib::RefPtr<Gdk::Monitor>& monitor)
+    : window_(app ? std::make_unique<Gtk::ApplicationWindow>(app)
+                  : std::make_unique<Gtk::Window>()),
       output_(placement.output), options_(placement.window) {
-    // GTK's toplevel list holds the window's only reference: a close the compositor asks for
-    // destroys it, and the pointer would dangle. This one keeps it valid until the destructor.
-    g_object_ref(window_);
-    place_on_layer(window_, options_, monitor);
-    anchor_to_edges(window_, options_);
-    reserve_space(window_, options_);
-    size_and_classes(window_, options_);
+    place_on_layer(*window_, options_, monitor);
+    anchor_to_edges(*window_, options_);
+    reserve_space(*window_, options_);
+    size_and_classes(*window_, options_);
 }
 
 BarWindow::~BarWindow() {
-    gtk_window_set_child(window_, nullptr);
-    gtk_window_destroy(window_);
-    g_object_unref(window_);
+    window_->unset_child();
+    window_->destroy();
 }
 
 bool BarWindow::shown() const {
-    return gtk_widget_get_visible(GTK_WIDGET(window_)) != 0;
+    return window_->get_visible();
 }
 
 void BarWindow::show(bool wanted) {
@@ -218,20 +213,23 @@ void BarWindow::show(bool wanted) {
         return;
     }
     if (wanted) {
-        gtk_window_present(window_);
+        window_->present();
     } else {
-        gtk_widget_set_visible(GTK_WIDGET(window_), false);
+        window_->set_visible(false);
     }
 }
 
 void BarWindow::set_content(GtkWidget* widget) {
-    if (widget != nullptr && gtk_window_get_child(window_) == widget) {
+    auto* const content = widget != nullptr ? Glib::wrap(widget) : nullptr;
+    if (content != nullptr && window_->get_child() == content) {
         return;
     }
     if (widget != nullptr) {
         unparent(widget);
+        window_->set_child(*content);
+    } else {
+        window_->unset_child();
     }
-    gtk_window_set_child(window_, widget);
     has_content_ = widget != nullptr;
 }
 
