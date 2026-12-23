@@ -214,6 +214,7 @@ std::vector<Network> networks_of(const Model& model) {
         entry->second.active = was_active;
     }
     std::vector<Network> list;
+    list.reserve(by_ssid.size());
     for (auto& [ssid, network] : by_ssid) {
         list.push_back(std::move(network));
     }

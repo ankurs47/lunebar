@@ -56,16 +56,21 @@ std::string finish(core::Task<void> task) {
     return *outcome;
 }
 
+// A coroutine of its own: a lambda's captures would be gone once the closure is.
+core::Task<void> wait_ended(std::string reason, std::shared_ptr<std::string> seen,
+                            std::string active) {
+    if (seen) {
+        *seen = std::move(active);
+    }
+    if (!reason.empty()) {
+        throw core::Error::failed(reason);
+    }
+    co_return;
+}
+
 WaitActive ends_with(std::string reason, std::shared_ptr<std::string> seen = nullptr) {
-    return [reason = std::move(reason),
-            seen = std::move(seen)](std::string active) -> core::Task<void> {
-        if (seen) {
-            *seen = std::move(active);
-        }
-        if (!reason.empty()) {
-            throw core::Error::failed(reason);
-        }
-        co_return;
+    return [reason = std::move(reason), seen = std::move(seen)](std::string active) {
+        return wait_ended(reason, seen, std::move(active));
     };
 }
 

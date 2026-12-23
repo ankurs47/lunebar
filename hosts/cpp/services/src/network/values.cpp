@@ -8,7 +8,7 @@ using contract::ValueArray;
 namespace {
 
 Value text(std::string_view value) {
-    return Value(std::string(value));
+    return {std::string(value)};
 }
 
 Value text(const std::optional<std::string>& value) {
