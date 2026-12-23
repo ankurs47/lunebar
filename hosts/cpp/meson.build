@@ -189,9 +189,11 @@ if get_option('tests')
     main_test_exe = executable(
         'main_test',
         'main/src/service_fakes.cpp',
+        'main/src/system_fake.cpp',
         'main/tests/service_fakes_test.cpp',
+        'main/tests/system_fake_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [contract_dep, catch2_dep],
+        dependencies: [services_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     test('main_tests', main_test_exe)
@@ -202,6 +204,9 @@ if get_option('tests')
         'services/tests/feeds_test.cpp',
         'services/tests/published_test.cpp',
         'services/tests/registry_test.cpp',
+        'services/tests/system_proc_test.cpp',
+        'services/tests/system_reading_test.cpp',
+        'services/tests/system_service_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [services_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
@@ -369,6 +374,9 @@ if get_option('tests')
             '--allow', 'lunebar/core/',
             '--allow', 'lunebar/contract/',
             '--allow', 'lunebar/services/',
+            # What `system` reads: the mounts' sizes and the machine's tick and page.
+            '--allow-system', 'sys/statvfs.h',
+            '--allow-system', 'unistd.h',
             meson.current_source_dir() / 'include/lunebar/services',
             meson.current_source_dir() / 'services/src',
         ],
