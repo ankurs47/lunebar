@@ -136,3 +136,17 @@ TEST_CASE("a connection closed with queries in flight runs no callback", "[platf
     context.pump_for(100ms);
     CHECK(answers == 0);
 }
+
+TEST_CASE("a query libpulse refuses still ends its listing", "[platform][pulse]") {
+    if (std::getenv("LUNEBAR_TEST_PULSE") == nullptr) {
+        SKIP("needs an audio server; set LUNEBAR_TEST_PULSE=1");
+    }
+    const testing::TestContext context;
+    auto connection = Connection::open({.state = nullptr, .event = nullptr});
+    int items = 0;
+    int ends = 0;
+    // Not connected yet, so libpulse refuses the query.
+    connection->sinks({.item = [&](const Device&) { ++items; }, .end = [&] { ++ends; }});
+    CHECK(ends == 1);
+    CHECK(items == 0);
+}

@@ -271,6 +271,7 @@ void PulseConnection::server(std::function<void(Server)> reply) {
 template <typename Info, typename Value, typename Query>
 void PulseConnection::query(Listing<Value> listing, Query start) {
     auto* const call = start_call();
+    auto end = listing.end;
     call->list = [listing = std::move(listing)](const void* info, bool ended) {
         if (ended) {
             listing.end();
@@ -278,7 +279,9 @@ void PulseConnection::query(Listing<Value> listing, Query start) {
             listing.item(value_of(*static_cast<const Info*>(info)));
         }
     };
-    (void)track(call, start(context_, &list_callback<Info>, call));
+    if (!track(call, start(context_, &list_callback<Info>, call))) {
+        end(); // libpulse refused: the listing ends at once, empty
+    }
 }
 
 void PulseConnection::sinks(Listing<Device> listing) {
