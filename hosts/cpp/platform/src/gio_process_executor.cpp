@@ -37,9 +37,10 @@ Glib::RefPtr<Gio::Subprocess> launch(const ProcessSpec& spec, bool pipe_stdin,
     auto launcher = Gio::SubprocessLauncher::create(flags);
     if (!spec.inherit_env) {
         launcher->set_environ({});
-    }
-    for (const auto& [name, value] : child_env) {
-        launcher->setenv(name, value, true);
+    } else {
+        for (const auto& [name, value] : child_env) {
+            launcher->setenv(name, value, true);
+        }
     }
     for (const auto& [name, value] : spec.env) {
         launcher->setenv(name, value, true);

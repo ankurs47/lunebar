@@ -508,6 +508,20 @@ TEST_CASE("a child gets the environment the executor was given, under its own sp
     CHECK(seen.out == "dark own");
 }
 
+TEST_CASE("a child that asked for a clean environment gets none of the executor's",
+          "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched, {{"LUNEBAR_TEST_THEME", "dark"}});
+
+    Captured seen;
+    const auto stream = executor.spawn(
+        {.argv = {"/bin/sh", "-c", R"(printf '[%s]' "$LUNEBAR_TEST_THEME")"}, .inherit_env = false},
+        seen.callbacks());
+    REQUIRE(loop.pump([&] { return seen.exits > 0; }));
+    CHECK(seen.out == "[]");
+}
+
 TEST_CASE("a program that is not found ends at once with status 127", "[platform][process]") {
     TestContext loop;
     GlibScheduler sched(loop.get());
