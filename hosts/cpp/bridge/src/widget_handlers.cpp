@@ -29,7 +29,8 @@ Gtk::Widget& WidgetHandlers::require(std::uint32_t id) const {
 
 Value WidgetHandlers::widget(std::string type) {
     bridge_.require_running("widget");
-    return {bridge_.handles().insert(std::make_unique<WidgetResource>(ui::make_widget(type)))};
+    return {bridge_.handles().insert(
+        std::make_unique<WidgetResource>(ui::make_widget(type, bridge_.entry_keys())))};
 }
 
 Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
