@@ -221,7 +221,15 @@ if get_option('tests')
         dependencies: [services_dep, fakes_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
-    test('services_tests', services_test_exe)
+    # The services' tests talk to a private bus through GIO, as the platform's do.
+    test(
+        'services_tests',
+        services_test_exe,
+        env: {
+            'TSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/tsan.supp',
+            'LSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/lsan.supp',
+        },
+    )
 
     app_test_exe = executable(
         'app_test',
