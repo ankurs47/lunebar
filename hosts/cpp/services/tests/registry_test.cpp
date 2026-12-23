@@ -179,11 +179,11 @@ TEST_CASE("a linger option reaches the feeds, and a reload without it restores t
 TEST_CASE("only started services are described", "[services][registry]") {
     Fixture f;
     const auto names = [&] {
-        std::vector<std::string> names;
+        std::vector<std::string> found;
         for (const auto& service : f.registry.describe().items()) {
-            names.emplace_back(*service.get("name").as_str());
+            found.emplace_back(*service.get("name").as_str());
         }
-        return names;
+        return found;
     };
     CHECK(names() == std::vector<std::string>{"tray"});
     (void)f.registry.get("audio");
