@@ -124,9 +124,9 @@ FakeServer::FakeServer() : state_(std::make_unique<State>()) {
                 connection, "message",
                 G_CALLBACK(+[](SoupWebsocketConnection* socket, gint, GBytes* bytes, gpointer) {
                     gsize size = 0;
-                    const auto* const data =
+                    const auto* const sent =
                         static_cast<const char*>(g_bytes_get_data(bytes, &size));
-                    const std::string text(data, size);
+                    const std::string text(sent, size);
                     if (soup_websocket_connection_get_state(socket) == SOUP_WEBSOCKET_STATE_OPEN &&
                         !text.contains(kSilent)) {
                         soup_websocket_connection_send_text(socket, text.c_str());
