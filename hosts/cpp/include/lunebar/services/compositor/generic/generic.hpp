@@ -17,8 +17,10 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <wayland-client-protocol.h>
 
+struct wl_callback;
+struct wl_registry;
+struct wl_seat;
 struct ext_workspace_group_handle_v1;
 struct ext_workspace_handle_v1;
 struct ext_workspace_manager_v1;
