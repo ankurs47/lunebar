@@ -1,10 +1,14 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/bars.hpp"
 
-#include <gtk/gtk.h>
+#include "weak_ref.hpp"
+
 #include <gtk4-layer-shell.h>
+#include <gtkmm/label.h>
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <optional>
 
 using namespace lunebar;
 using contract::HostError;
@@ -39,6 +43,13 @@ core::Placement placement_on(const std::string& output) {
     placement.window.classes = {"bar", "main"};
     placement.window.margin = {4, 0, 0, 8};
     return placement;
+}
+
+// A label with one reference, the caller's, on a wrapper that goes with the widget (as `Glib::wrap`
+// makes one for a widget JS built).
+GtkWidget* owned_label() {
+    auto* const label = Gtk::make_managed<Gtk::Label>("x");
+    return GTK_WIDGET(g_object_ref_sink(label->gobj()));
 }
 
 // The first output there is: the headless compositor has one.
@@ -148,7 +159,7 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
     CHECK_FALSE(bar.shown());
     CHECK_FALSE(bar.has_content());
 
-    GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
+    GtkWidget* content = owned_label();
     bar.set_content(content);
     CHECK(bar.has_content());
     REQUIRE(bar.window().get_child() != nullptr);
@@ -163,35 +174,24 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
 }
 
 TEST_CASE("a bar window outlives GTK destroying it, and is freed with the bar", "[ui][bars]") {
-    GWeakRef weak;
+    std::optional<WeakRef> weak;
     {
         ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
-        g_weak_ref_init(&weak, bar.window().gobj());
+        weak.emplace(bar.window().gobj());
         // As when the compositor closes the surface: GTK drops its own reference.
         bar.window().destroy();
         CHECK_FALSE(bar.shown());
     }
-    gpointer left = g_weak_ref_get(&weak);
-    CHECK(left == nullptr);
-    if (left != nullptr) {
-        g_object_unref(left);
-    }
-    g_weak_ref_clear(&weak);
+    CHECK(weak->expired());
 }
 
 TEST_CASE("discarding a bar window frees its content", "[ui][bars]") {
-    GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
-    GWeakRef weak;
-    g_weak_ref_init(&weak, content);
+    GtkWidget* content = owned_label();
+    const WeakRef weak(content);
     {
         ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
         bar.set_content(content);
         g_object_unref(content);
     }
-    gpointer left = g_weak_ref_get(&weak);
-    CHECK(left == nullptr);
-    if (left != nullptr) {
-        g_object_unref(left);
-    }
-    g_weak_ref_clear(&weak);
+    CHECK(weak.expired());
 }
