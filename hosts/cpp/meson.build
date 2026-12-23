@@ -227,6 +227,7 @@ if get_option('tests')
     platform_test_exe = executable(
         'platform_test',
         'platform/tests/platform_test.cpp',
+        'platform/tests/dbus_variant_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [platform_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
