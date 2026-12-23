@@ -39,7 +39,7 @@ void register_icons() {
     std::call_once(once, lunebar_icons_register_resource);
     const auto theme = Gtk::IconTheme::get_for_display(display);
     const auto paths = theme->get_resource_path();
-    if (std::ranges::find(paths, kPrefix) == paths.end()) {
+    if (!std::ranges::contains(paths, kPrefix)) {
         theme->add_resource_path(kPrefix);
     }
 }

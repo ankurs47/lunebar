@@ -114,7 +114,7 @@ core::Result<std::string> ModuleLoader::load(std::string_view name) {
     if (!source) {
         return std::unexpected(core::Error::failed(std::format("can't read {}", name)));
     }
-    if (std::ranges::find(loaded_, name) == loaded_.end()) {
+    if (!std::ranges::contains(loaded_, name)) {
         loaded_.emplace_back(name);
     }
     return *std::move(source);

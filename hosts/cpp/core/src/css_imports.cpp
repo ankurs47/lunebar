@@ -53,7 +53,7 @@ std::string_view target_of(std::string_view rest) {
 
 void add_with_imports(const std::filesystem::path& path,
                       std::vector<std::filesystem::path>& files) {
-    if (std::ranges::find(files, path) != files.end()) {
+    if (std::ranges::contains(files, path)) {
         return;
     }
     files.push_back(path);

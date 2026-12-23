@@ -97,7 +97,7 @@ Value CoreHandlers::handle_counts() {
 
 Value CoreHandlers::track_module(std::string path) {
     auto& tracked = bridge_.tracked_;
-    if (std::ranges::find(tracked, path) == tracked.end()) {
+    if (!std::ranges::contains(tracked, path)) {
         tracked.push_back(std::move(path));
     }
     return {};
