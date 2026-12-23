@@ -4,12 +4,6 @@
 # our own code does not have one. (Not `called_from_lib`: that also hides GLib's mutexes.)
 race:libglib-2.0.so.0
 race:libgio-2.0.so.0
-<<<<<<< HEAD
 # Not libgobject: a frame there is on every ref, unref and signal, so it would hide our own code
-# touching a GObject from a pool thread. No report needs it.
-=======
-race:libgobject-2.0.so.0
-# A job posted from a worker thread reaches the main loop through a GLib source, whose lock TSan
-# can't see either; the report's main-thread side has no GLib frame, only the scheduler's.
-race:lunebar::platform::GlibScheduler::post
->>>>>>> b756a84c (C++ host: fix a lost signal and a worker handoff)
+# touching a GObject from a pool thread. No report needs it. (A job posted from a worker thread is
+# shown to TSan in GlibScheduler::post instead of being suppressed.)

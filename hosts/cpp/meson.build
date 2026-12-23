@@ -353,6 +353,8 @@ if get_option('tests')
             '--allow-system', 'libsoup',
             '--allow-system', 'libsecret',
             '--allow-system', 'pulse/',
+            # TSan's annotations for a handoff through GLib, which TSan can't see into.
+            '--allow-system', 'sanitizer/',
             # D-Bus values cross as JSON.
             '--allow-system', 'nlohmann/',
             # POSIX: a secret file is checked on the descriptor it is read from.
