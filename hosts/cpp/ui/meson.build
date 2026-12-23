@@ -1,4 +1,5 @@
 ui_sources = files(
+    'src/bar_windows.cpp',
     'src/bars.cpp',
     'src/containers.cpp',
     'src/events.cpp',

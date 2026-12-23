@@ -10,6 +10,7 @@
 #include "resources.hpp"
 #include "time_handlers.hpp"
 #include "widget_handlers.hpp"
+#include "widget_resource.hpp"
 
 #include <format>
 #include <utility>
@@ -109,6 +110,18 @@ void Bridge::shutdown() {
         options_.scheduler.post(
             [self = shared_from_this(), engine = std::move(engine)] { self->handles_.clear(); });
     }
+}
+
+Gtk::Widget* Bridge::find_widget(contract::HandleId id) const {
+    const auto* resource = handles_.get_as<WidgetResource>(id);
+    return resource != nullptr ? &resource->widget() : nullptr;
+}
+
+Gtk::Widget& Bridge::widget(contract::HandleId id) const {
+    if (auto* const found = find_widget(id)) {
+        return *found;
+    }
+    throw contract::HostError::invalid(std::format("no widget {}", id));
 }
 
 std::stop_token Bridge::token_stop(contract::Token id) const {
