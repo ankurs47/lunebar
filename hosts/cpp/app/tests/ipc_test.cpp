@@ -70,7 +70,7 @@ private:
             heard_.append(chunk.data(), static_cast<std::size_t>(count));
         }
         if (!reply.empty()) {
-            (void)write(client, reply.data(), reply.size());
+            [[maybe_unused]] const auto sent = write(client, reply.data(), reply.size());
         }
         close(client);
     }
