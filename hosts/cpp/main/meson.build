@@ -9,6 +9,7 @@ main_sources = files(
     'src/environment.cpp',
     'src/fake_bus.cpp',
     'src/fake_http.cpp',
+    'src/location_fake.cpp',
     'src/main.cpp',
     'src/media_fake.cpp',
     'src/network_fake.cpp',
