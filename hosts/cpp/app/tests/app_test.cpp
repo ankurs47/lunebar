@@ -316,3 +316,25 @@ TEST_CASE("a freed place_bars stops the app telling the runtime", "[app]") {
     runtime->bridge->handles().clear();
     CHECK_FALSE(runtime->bars);
 }
+
+TEST_CASE("hiding a bar tells the runtime, and showing it again does too", "[app]") {
+    Fixture f;
+    f.boots.emplace_back("__host.set_dispatch((id, kind, payload) => {\n"
+                         "  if (kind === 'outputs') __host.set_bars(payload.map(o => ({ key: "
+                         "`main@${o.connector}`,\n"
+                         "    output: o.connector, window: { name: 'main', height: 30 } })));\n"
+                         "  if (kind === 'hidden') __host.record(`hidden=${payload.join(',')}`);\n"
+                         "});\n__host.place_bars(1);\n" +
+                         loaded());
+    f.app->start_first_runtime();
+    const auto windows = f.app->windows().open_windows();
+    REQUIRE_FALSE(windows.empty());
+    const auto key = windows.front().key;
+    REQUIRE(f.app->hide_bars(core::HideAction::Hide, "main", std::nullopt));
+    CHECK(f.records.back() == "hidden=" + key);
+    REQUIRE(f.app->hide_bars(core::HideAction::Show, std::nullopt, std::nullopt));
+    CHECK(f.records.back() == "hidden=");
+    const auto none = f.app->hide_bars(core::HideAction::Hide, "top", std::nullopt);
+    REQUIRE_FALSE(none);
+    CHECK(none.error() == "no bar named 'top'; bars: main");
+}

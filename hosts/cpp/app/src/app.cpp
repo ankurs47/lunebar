@@ -206,9 +206,23 @@ void App::set_content(std::string_view key, Gtk::Widget& content) {
     windows_.set_content(key, content);
 }
 
-// Nothing hides a bar yet: `msg bar` and fullscreen windows come with IPC and the compositors.
+// Fullscreen windows hide bars too, once the compositors tell which outputs show one.
 void App::show_bars() {
-    tell_hidden(windows_.show({}, {}));
+    tell_hidden(windows_.show(hides_.keys(), {}));
+}
+
+std::expected<void, std::string> App::hide_bars(core::HideAction action,
+                                                std::optional<std::string_view> name,
+                                                std::optional<std::string_view> output) {
+    std::vector<core::HideTarget> bars;
+    for (const auto& window : windows_.open_windows()) {
+        bars.push_back({.key = window.key, .name = window.options.name, .output = window.output});
+    }
+    if (auto applied = hides_.apply(action, bars, name, output); !applied) {
+        return applied;
+    }
+    show_bars();
+    return {};
 }
 
 // Tells the active runtime which bars are hidden, when that changed, so it closes their

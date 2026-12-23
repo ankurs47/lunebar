@@ -2,12 +2,14 @@
 
 #include "lunebar/app/observer.hpp"
 #include "lunebar/app/runtime.hpp"
+#include "lunebar/core/bar_hides.hpp"
 #include "lunebar/core/bar_plan.hpp"
 #include "lunebar/core/reload_state.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/ui/bar_windows.hpp"
 #include "lunebar/ui/styles.hpp"
 
+#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -64,6 +66,11 @@ public:
     [[nodiscard]] std::shared_ptr<Runtime> active() const;
     [[nodiscard]] bool is_reloading() const noexcept { return runtimes_.is_reloading(); }
     [[nodiscard]] const ui::BarWindows& windows() const noexcept { return windows_; }
+    /// `lunebar msg bar`: shows, hides or toggles the bars named (all of them without a name), on
+    /// the output named (every output without one). The reason when none matches.
+    [[nodiscard]] std::expected<void, std::string>
+    hide_bars(core::HideAction action, std::optional<std::string_view> name,
+              std::optional<std::string_view> output);
 
     // What a runtime's host functions do (`AppHandlers`).
     /// Which role `runtime` has; none for one that was shut down.
@@ -101,6 +108,7 @@ private:
     std::shared_ptr<const bool> alive_ = std::make_shared<const bool>(true);
     // Last: its close-request handlers call back into the app.
     ui::BarWindows windows_;
+    core::BarHides hides_;
 };
 
 } // namespace lunebar::app

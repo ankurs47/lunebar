@@ -1,6 +1,7 @@
 core_sources = files(
     'src/apps.cpp',
     'src/assert.cpp',
+    'src/bar_hides.cpp',
     'src/bar_plan.cpp',
     'src/css_imports.cpp',
     'src/environment.cpp',
