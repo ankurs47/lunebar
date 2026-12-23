@@ -160,6 +160,24 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
     g_object_unref(content);
 }
 
+TEST_CASE("a bar window outlives GTK destroying it, and is freed with the bar", "[ui][bars]") {
+    GWeakRef weak;
+    {
+        ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
+        g_weak_ref_init(&weak, bar.window());
+        // As when the compositor closes the surface: GTK drops its own reference.
+        gtk_window_destroy(bar.window());
+        CHECK(bar.window() != nullptr);
+        CHECK_FALSE(bar.shown());
+    }
+    gpointer left = g_weak_ref_get(&weak);
+    CHECK(left == nullptr);
+    if (left != nullptr) {
+        g_object_unref(left);
+    }
+    g_weak_ref_clear(&weak);
+}
+
 TEST_CASE("discarding a bar window frees its content", "[ui][bars]") {
     GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
     GWeakRef weak;
