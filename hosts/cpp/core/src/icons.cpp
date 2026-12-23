@@ -31,7 +31,8 @@ std::optional<int> rank(std::string_view name) {
 } // namespace
 
 std::optional<std::filesystem::path> IconOverrides::file(std::string_view name) {
-    if (name.empty() || name.contains('/')) {
+    // A NUL would end the name early in `stat`: `firefox.png\0x` would find `firefox.png`.
+    if (name.empty() || name.contains('/') || name.contains('\0')) {
         return std::nullopt;
     }
     if (const auto known = found_.find(name); known != found_.end()) {
@@ -54,7 +55,10 @@ std::optional<std::string> pick_nerd_family(std::span<const std::string> names) 
     const std::string* best = nullptr;
     int best_rank = 0;
     for (const auto& name : names) {
-        if (const auto r = rank(name); r && (best == nullptr || *r < best_rank)) {
+        // Ties go to the name that sorts first, so the choice does not depend on the order
+        // Fontconfig lists the families in.
+        if (const auto r = rank(name);
+            r && (best == nullptr || *r < best_rank || (*r == best_rank && name < *best))) {
             best = &name;
             best_rank = *r;
         }

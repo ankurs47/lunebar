@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <unistd.h>
 
 using namespace lunebar;
 namespace fs = std::filesystem;
@@ -12,7 +13,10 @@ namespace fs = std::filesystem;
 namespace {
 
 struct TempDir {
-    TempDir() : path(fs::temp_directory_path() / "lunebar-icon-overrides-test") {
+    // Per process, so test binaries running at once do not remove each other's files.
+    TempDir()
+        : path(fs::temp_directory_path() /
+               ("lunebar-icon-overrides-test-" + std::to_string(::getpid()))) {
         fs::remove_all(path);
         fs::create_directories(path);
     }
@@ -38,6 +42,7 @@ TEST_CASE("a file named after the icon replaces it", "[core][icons]") {
     CHECK_FALSE(overrides.file("chromium"));
     CHECK_FALSE(overrides.file("../firefox"));
     CHECK_FALSE(overrides.file(""));
+    CHECK_FALSE(overrides.file(std::string("firefox.png\0x", 13)));
 }
 
 TEST_CASE("each icon name is looked up once", "[core][icons]") {
@@ -59,6 +64,9 @@ TEST_CASE("the Symbols font is preferred, then a monospaced one", "[core][icons]
     CHECK(core::pick_nerd_family(names({"FiraCode Nerd Font"})) == "FiraCode Nerd Font");
     CHECK_FALSE(core::pick_nerd_family(names({"DejaVu Sans", "Font Awesome 7 Brands"})));
     CHECK_FALSE(core::pick_nerd_family({}));
+    // Equal rank: the name that sorts first, whichever order they come in.
+    CHECK(core::pick_nerd_family(names({"Zed Nerd Font", "Abc Nerd Font"})) == "Abc Nerd Font");
+    CHECK(core::pick_nerd_family(names({"Abc Nerd Font", "Zed Nerd Font"})) == "Abc Nerd Font");
 }
 
 TEST_CASE("a glyph is scaled so its ink fills a symbolic icon's share", "[core][icons]") {
