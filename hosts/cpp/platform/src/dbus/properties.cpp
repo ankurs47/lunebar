@@ -62,7 +62,9 @@ core::Task<Glib::VariantBase> get_property(core::Scheduler& scheduler, Proxy pro
         co_await call(scheduler, proxy->get_connection(), properties_of(proxy), "Get",
                       std::move(params), CallMode::NoAutoStart, std::move(stop));
     Glib::Variant<Glib::VariantBase> boxed;
-    reply.get_child(boxed, 0);
+    if (reply.get_type_string() == "(v)") {
+        reply.get_child(boxed, 0);
+    }
     if (!boxed) {
         throw core::Error::failed("Get answered with another type");
     }
