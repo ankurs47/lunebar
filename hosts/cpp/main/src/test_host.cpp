@@ -179,26 +179,31 @@ Value TestHost::service_following(std::string name) {
 Value TestHost::ipc_names() {
     throw unsupported("ipc_names");
 }
-Value TestHost::server_send(std::uint32_t /*server*/, std::string /*text*/) {
-    throw unsupported("server_send");
+Value TestHost::server_send(std::uint32_t server, std::string text) {
+    socket_server(server).send(text);
+    return {};
 }
-Value TestHost::server_drop(std::uint32_t /*server*/) {
-    throw unsupported("server_drop");
+Value TestHost::server_drop(std::uint32_t server) {
+    socket_server(server).drop_client();
+    return {};
 }
 Value TestHost::http_server() {
-    throw unsupported("http_server");
+    return http_.url();
 }
-Value TestHost::http_route(std::string /*path*/, const Value& /*route*/) {
-    throw unsupported("http_route");
+Value TestHost::http_route(std::string path, const Value& route) {
+    http_.route(path, route);
+    return {};
 }
 Value TestHost::http_hits() {
-    throw unsupported("http_hits");
+    return http_.hits();
 }
-Value TestHost::ws_push(std::string /*text*/) {
-    throw unsupported("ws_push");
+Value TestHost::ws_push(std::string text) {
+    http_.push(text);
+    return {};
 }
-Value TestHost::ws_close(std::uint32_t /*code*/) {
-    throw unsupported("ws_close");
+Value TestHost::ws_close(std::uint32_t code) {
+    http_.close_sockets(code);
+    return {};
 }
 Value TestHost::dbus_own(bool owned) {
     bus_.own(owned);
@@ -242,9 +247,21 @@ core::Task<Value> TestHost::ipc_run(std::string /*command*/, contract::ValueArra
 core::Task<Value> TestHost::dbus_service(std::stop_token /*stop*/) {
     co_return bus_.start(bridge_.buses());
 }
-std::unique_ptr<contract::Resource> TestHost::serve(std::string /*path*/,
-                                                    contract::bindings::EventEmitter /*events*/) {
-    throw unsupported("serve");
+std::unique_ptr<contract::Resource> TestHost::serve(std::string path,
+                                                    contract::bindings::EventEmitter events) {
+    try {
+        return SocketServer::listen(path, std::move(events));
+    } catch (const Glib::Error& error) {
+        throw HostError::failed(error.what());
+    }
+}
+
+SocketServer& TestHost::socket_server(std::uint32_t id) {
+    auto* const server = bridge_.handles().get_as<SocketServer>(id);
+    if (server == nullptr) {
+        throw HostError::invalid("no such server");
+    }
+    return *server;
 }
 
 } // namespace lunebar::app
