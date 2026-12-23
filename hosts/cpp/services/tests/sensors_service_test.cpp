@@ -131,13 +131,18 @@ struct ChipsFixture {
         chips->listen([this] { ++delivered; });
     }
 
-    // Waits for a reading the pool made, then delivers it.
+    // Waits for the next reading the pool made to be delivered. Counted, not compared with the
+    // count at the call: a fast pool's reading may be delivered inside the `advance` that asked
+    // for it, before this is called.
     void deliver() {
-        const int before = delivered;
-        while (delivered == before) {
+        ++awaited_;
+        while (delivered < awaited_) {
             REQUIRE(scheduler.wait_and_drain(30s));
         }
     }
+
+private:
+    int awaited_ = 0;
 };
 
 } // namespace
