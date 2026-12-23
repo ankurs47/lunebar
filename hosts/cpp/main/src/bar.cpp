@@ -2,9 +2,11 @@
 
 #include "lunebar/app/app.hpp"
 #include "lunebar/app/commands.hpp"
+#include "lunebar/app/edit_errors.hpp"
 #include "lunebar/app/ipc/instance.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/task.hpp"
+#include "lunebar/platform/dbus/notifier.hpp"
 #include "lunebar/platform/line_server.hpp"
 #include "lunebar/services/compositor/service.hpp"
 #include "lunebar/ui/icons.hpp"
@@ -73,14 +75,16 @@ public:
 
     [[nodiscard]] int run() { return gtk_app_->run(0, nullptr); }
 
-    void config_ran(bool /*notify_errors*/, const std::optional<std::string>& error) override {
+    void config_ran(bool notify_errors, const std::optional<std::string>& error) override {
         if (error) {
             core::log_error("config", "{}", *error);
         }
+        edit_errors_->config_ran(notify_errors, error);
     }
 
     void config_failed(const std::string& error) override {
         core::log_error("config", "{}", error);
+        edit_errors_->config_failed(error);
     }
 
     void watch_config(std::span<const std::string> files) override {
@@ -114,10 +118,11 @@ private:
         const auto display = Gdk::Display::get_default();
         styles_ = std::make_unique<ui::Styles>(display, settings_.config_dir,
                                                Environment::embedded(), environment_.watcher(),
-                                               [](const std::vector<std::string>& errors) {
+                                               [this](const std::vector<std::string>& errors) {
                                                    for (const auto& error : errors) {
                                                        core::log_warn("styles", "{}", error);
                                                    }
+                                                   edit_errors_->styles_parsed(errors);
                                                });
         ui::register_icons();
         make_app();
@@ -298,6 +303,9 @@ private:
     BarSettings settings_;
     ipc::InstanceLock lock_;
     Environment environment_;
+    platform::dbus::DesktopNotifier notifier_{environment_.scheduler(),
+                                              platform::dbus::Bus::session()};
+    std::shared_ptr<EditErrors> edit_errors_ = EditErrors::create(notifier_);
     Glib::RefPtr<Gtk::Application> gtk_app_;
     std::unique_ptr<ui::Styles> styles_;
     std::unique_ptr<App> app_;

@@ -10,6 +10,7 @@ platform_sources = files(
     'src/dbus/introspection.cpp',
     'src/dbus/json_proxy.cpp',
     'src/dbus/names.cpp',
+    'src/dbus/notifier.cpp',
     'src/dbus/objects.cpp',
     'src/dbus/properties.cpp',
     'src/dbus/proxy_set.cpp',

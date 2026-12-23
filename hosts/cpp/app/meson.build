@@ -2,6 +2,7 @@ app_sources = files(
     'src/app.cpp',
     'src/app_handlers.cpp',
     'src/commands.cpp',
+    'src/edit_errors.cpp',
     'src/ipc/client.cpp',
     'src/ipc/instance.cpp',
     'src/ipc/lock.cpp',
