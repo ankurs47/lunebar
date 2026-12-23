@@ -705,7 +705,7 @@ TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {
                            R"(ended:{"error":null,"status":null,"stderr":""})",
                        });
     f.scheduler.run_until_idle();
-    CHECK(f.counts().find("streams") == std::string::npos);
+    CHECK_FALSE(f.counts().contains("streams"));
 }
 
 TEST_CASE("a socket can be written to", "[io]") {
@@ -733,7 +733,7 @@ TEST_CASE("a socket that cannot connect fails once and is forgotten", "[io]") {
     CHECK_THAT(f.records[0], Catch::Matchers::StartsWith(
                                  R"(err:{"name":"Error","message":"No such file or directory")"));
     f.scheduler.run_until_idle();
-    CHECK(f.counts().find("streams") == std::string::npos);
+    CHECK_FALSE(f.counts().contains("streams"));
 }
 
 TEST_CASE("freeing a socket closes it and it reports nothing", "[io]") {

@@ -41,8 +41,8 @@ TEST_CASE("format_time does not let its sentinel join a trailing directive", "[c
     // A trailing `%` or modifier must not turn into `%x` and eat the locale's date.
     for (const char* format : {"100%", "%", "%E", "%-", "%5"}) {
         const auto text = format_time(format, kInstant, "UTC");
-        CHECK(text.find("2026") == std::string::npos);
-        CHECK(text.find("01/02") == std::string::npos);
+        CHECK_FALSE(text.contains("2026"));
+        CHECK_FALSE(text.contains("01/02"));
     }
     REQUIRE(format_time("100%", kInstant, "UTC") == "100%");
 }

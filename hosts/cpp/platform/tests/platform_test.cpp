@@ -609,7 +609,7 @@ TEST_CASE("run returns output that is not UTF-8, lossily, and input with a NUL w
     REQUIRE(loop.pump([&] { return output || failure; }));
     REQUIRE(output);
     CHECK(output->stdout_text.starts_with("calf\xEF\xBF\xBD"));
-    CHECK(output->stdout_text.find("3") != std::string::npos);
+    CHECK(output->stdout_text.contains("3"));
     CHECK(output->stderr_text == "bad\xEF\xBF\xBD");
 }
 
