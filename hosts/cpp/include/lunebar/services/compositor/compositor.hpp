@@ -98,9 +98,10 @@ private:
                   std::stop_token stop);
     [[nodiscard]] std::string summary() const;
 
+    // The backends fill the lists, so they go first.
+    Items items_;
     std::shared_ptr<Backend> backend_;
     std::shared_ptr<Backend> fallback_;
-    Items items_;
     Caps caps_;
     /// The globals' probe, once made: it can't be destroyed, so it lives as long as this does.
     std::shared_ptr<platform::wayland::Registry> registry_;

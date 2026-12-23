@@ -18,8 +18,9 @@ namespace lunebar::services::compositor {
 
 /// What the compositor probed once, for the backend that starts.
 struct Wayland {
-    /// The globals the compositor announced, and the registry to bind them from.
-    const platform::wayland::Registry& registry;
+    /// The globals the compositor announced, and the registry to bind them from. Null only in
+    /// tests of a backend that reads neither.
+    const platform::wayland::Registry* registry;
 };
 
 class Backend {

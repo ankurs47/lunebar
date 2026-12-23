@@ -238,9 +238,12 @@ if get_option('tests')
         'services/tests/brightness_displays_test.cpp',
         'services/tests/brightness_service_test.cpp',
         'services/tests/caps_test.cpp',
+        'services/tests/compositor_refetch_test.cpp',
         'services/tests/compositor_start_test.cpp',
         'services/tests/compositor_test.cpp',
         'services/tests/feeds_test.cpp',
+        'services/tests/hyprland_backend_test.cpp',
+        'services/tests/hyprland_model_test.cpp',
         'services/tests/location_geoclue_test.cpp',
         'services/tests/location_locator_test.cpp',
         'services/tests/location_service_test.cpp',
@@ -483,6 +486,8 @@ if get_option('tests')
             # What `system` reads: the mounts' sizes and the machine's tick and page.
             '--allow-system', 'sys/statvfs.h',
             '--allow-system', 'unistd.h',
+            # A compositor's IPC speaks JSON.
+            '--allow-system', 'nlohmann/',
             meson.current_source_dir() / 'include/lunebar/services',
             meson.current_source_dir() / 'services/src',
         ],
