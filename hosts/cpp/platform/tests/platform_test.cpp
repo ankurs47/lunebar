@@ -897,11 +897,16 @@ TEST_CASE("an app that is not installed is an error to start", "[platform][apps]
 TEST_CASE("an app change watcher stops reporting once it is destroyed", "[platform][apps]") {
     TestContext loop;
     int changes = 0;
+    // GIO's own monitor for this context, told by hand that the apps changed.
+    const auto monitor = Gio::AppInfoMonitor::get();
     {
         const platform::AppChangeWatcher watcher([&changes] { ++changes; });
+        g_signal_emit_by_name(monitor->gobj(), "changed");
+        CHECK(changes == 1);
     }
+    g_signal_emit_by_name(monitor->gobj(), "changed");
     loop.pump_for(20ms);
-    CHECK(changes == 0);
+    CHECK(changes == 1);
 }
 
 TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform][socket]") {
