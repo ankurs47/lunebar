@@ -155,8 +155,9 @@ if get_option('tests')
         'ui/tests/events_test.cpp',
         'ui/tests/icons_test.cpp',
         'ui/tests/property_binder_test.cpp',
+        'ui/tests/styles_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [ui_dep, dependency('catch2')],
+        dependencies: [ui_dep, testing_dep, dependency('catch2')],
         cpp_args: lunebar_cpp_args + [
             '-DLUNEBAR_ICON_DIR="@0@"'.format(meson.project_source_root() / '../../data/icons'),
         ],

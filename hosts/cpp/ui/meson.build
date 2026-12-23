@@ -6,6 +6,8 @@ ui_sources = files(
     'src/inspect.cpp',
     'src/methods.cpp',
     'src/property_binder.cpp',
+    'src/styles.cpp',
+    'src/stylesheet.cpp',
     'src/widget_factory.cpp',
 )
 
