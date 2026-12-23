@@ -11,6 +11,7 @@ core_sources = files(
     'src/lines.cpp',
     'src/log.cpp',
     'src/path.cpp',
+    'src/plot.cpp',
     'src/primitives.cpp',
     'src/secrets.cpp',
     'src/task.cpp',
