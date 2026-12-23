@@ -84,6 +84,8 @@ constexpr contract::EmbeddedFile kFiles[] = {
     {"t/picture_bad.js",
      "const pic = __host.widget('picture');\n__host.keep_picture(pic);\n"
      "try { __host.set(pic, 'file', 5); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+     "try { __host.set(pic, 'file', '/a.png\\0ignored'); } catch (e) {\n"
+     "  __host.record(`${e.name}: ${e.message}`); }\n"
      "__host.set(pic, 'file', '/no/such/cover.png');\n"},
     {"t/picture_freed.js", "const pic = __host.widget('picture');\n"
                            "__host.set(pic, 'file', __host.path('small'));\n__host.free(pic);\n"},
@@ -282,7 +284,8 @@ TEST_CASE("a bad or missing picture file is a TypeError or an empty picture", "[
     f.import_ok("lunebar:/t/picture_bad.js");
     f.settle();
     CHECK(f.records ==
-          std::vector<std::string>{"TypeError: GtkPicture.file: expected a path or URI"});
+          std::vector<std::string>{"TypeError: GtkPicture.file: expected a path or URI",
+                                   "TypeError: GtkPicture.file can't hold a NUL character"});
     CHECK(f.picture_width() == 0);
 }
 

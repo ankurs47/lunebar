@@ -669,3 +669,29 @@ TEST_CASE("a file watch reports a save once, after its events settle", "[platfor
     CHECK(changes == 0);
     std::filesystem::remove_all(dir);
 }
+
+TEST_CASE("a file watch handler can free its own watch", "[platform][files]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioFileWatcher watcher(sched);
+    const auto dir = std::filesystem::temp_directory_path() / "lunebar-watch-free-test";
+    std::filesystem::create_directories(dir);
+    const auto file = (dir / "style.css").string();
+    std::ofstream(file) << "a";
+
+    // What JS does when a changed config re-creates its watches: the closure running is freed.
+    std::unique_ptr<core::FileWatch> watch;
+    int changes = 0;
+    std::string captured(1000, 'x'); // so a freed closure's storage is not silently harmless
+    watch = watcher.watch(file, [&watch, &changes, captured] {
+        watch.reset();
+        ++changes;
+        CHECK(captured.size() == 1000);
+    });
+    std::ofstream(file, std::ios::app) << "b";
+    REQUIRE(loop.pump([&changes] { return changes > 0; }));
+    loop.pump_for(3 * platform::GioFileWatcher::kSettle);
+    CHECK(changes == 1);
+    CHECK(watch == nullptr);
+    std::filesystem::remove_all(dir);
+}

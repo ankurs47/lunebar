@@ -89,6 +89,10 @@ void PictureLoader::set_file(std::uint32_t id, GtkPicture* picture, const Value&
         empty(picture);
         return;
     }
+    // As PropertyBinder does for a file path: GLib would read to the first NUL.
+    if (source->contains('\0')) {
+        throw HostError::invalid("GtkPicture.file can't hold a NUL character");
+    }
     latest_[id] = token;
     scope_.spawn(load(id, token, std::string(*source), std::make_shared<WeakPicture>(picture)));
 }

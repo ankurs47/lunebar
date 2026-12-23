@@ -7,6 +7,8 @@
 #include <giomm/filemonitor.h>
 #include <sigc++/connection.h>
 
+#include <memory>
+
 namespace lunebar::platform {
 
 namespace {
@@ -15,7 +17,8 @@ class GioFileWatch final : public core::FileWatch {
 public:
     GioFileWatch(core::Scheduler& scheduler, const std::string& path,
                  std::move_only_function<void()> on_change)
-        : scheduler_(scheduler), on_change_(std::move(on_change)) {
+        : scheduler_(scheduler),
+          on_change_(std::make_shared<std::move_only_function<void()>>(std::move(on_change))) {
         try {
             monitor_ =
                 Gio::File::create_for_path(path)->monitor_file(Gio::FileMonitorFlags::WATCH_MOVES);
@@ -48,12 +51,15 @@ private:
         }
         settle_ = core::ScopedTimer(scheduler_, scheduler_.after(GioFileWatcher::kSettle, [this] {
             settle_ = {};
-            on_change_();
+            // The handler can free this watch (a reload re-creating it): the callback it runs
+            // from must outlive the watch.
+            const auto running = on_change_;
+            (*running)();
         }));
     }
 
     core::Scheduler& scheduler_;
-    std::move_only_function<void()> on_change_;
+    std::shared_ptr<std::move_only_function<void()>> on_change_;
     Glib::RefPtr<Gio::FileMonitor> monitor_;
     sigc::connection saw_;
     core::ScopedTimer settle_;

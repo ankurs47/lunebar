@@ -4,10 +4,10 @@
 #include "lunebar/core/text.hpp"
 
 #include <cerrno>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <system_error>
 
 namespace lunebar::core {
 
@@ -17,16 +17,20 @@ std::optional<std::string> read_text_file(const std::string& path) {
         fail(ErrorKind::Failed, "can't read {}: Is a directory", path);
     }
     std::ifstream file(path, std::ios::binary);
+    // Saved first: later calls may change it. This runs on pool threads, where `strerror`'s
+    // shared buffer is not safe, so the message comes from the category.
+    int error = errno;
     if (!file) {
-        if (errno == ENOENT) {
+        if (error == ENOENT) {
             return std::nullopt;
         }
-        fail(ErrorKind::Failed, "can't read {}: {}", path, std::strerror(errno));
+        fail(ErrorKind::Failed, "can't read {}: {}", path, std::generic_category().message(error));
     }
     const std::string bytes((std::istreambuf_iterator<char>(file)),
                             std::istreambuf_iterator<char>());
+    error = errno;
     if (file.bad()) {
-        fail(ErrorKind::Failed, "can't read {}: {}", path, std::strerror(errno));
+        fail(ErrorKind::Failed, "can't read {}: {}", path, std::generic_category().message(error));
     }
     return to_valid_utf8(bytes);
 }
