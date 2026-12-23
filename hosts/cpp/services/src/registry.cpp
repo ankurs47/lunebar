@@ -36,7 +36,7 @@ public:
     }
 
     // Checks `options` as `services.<name>`, keys and values, changing nothing.
-    std::expected<Entries, std::string> check(const Value& options) const {
+    [[nodiscard]] std::expected<Entries, std::string> check(const Value& options) const {
         const auto* const entries = options.as_object();
         if (entries == nullptr) {
             return std::unexpected(std::format("services.{}: an object of options", spec_.name));
