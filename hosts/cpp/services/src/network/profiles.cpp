@@ -20,7 +20,9 @@ core::Task<void> discard(std::shared_ptr<ProfileCalls> calls, std::string profil
 
 core::Task<void> join_new(std::shared_ptr<ProfileCalls> calls, AllSettings settings,
                           WaitActive wait) {
-    auto [profile, active] = co_await calls->add_and_activate(std::move(settings));
+    // Named first: gcc reports the structured binding of an awaited temporary as uninitialized.
+    auto added = co_await calls->add_and_activate(std::move(settings));
+    auto [profile, active] = std::move(added);
     std::exception_ptr failure;
     try {
         co_await wait(std::move(active));
