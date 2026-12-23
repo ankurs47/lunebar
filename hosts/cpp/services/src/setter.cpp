@@ -73,8 +73,8 @@ void Setter::send_logged(std::string what, Write write) {
     tasks_.spawn(log_failure, target_, std::move(what), std::move(write));
 }
 
-core::Task<void> Setter::log_failure(std::stop_token /*stop*/, std::string target,
-                                     std::string what, Write sent) {
+core::Task<void> Setter::log_failure(std::stop_token /*stop*/, std::string target, std::string what,
+                                     Write sent) {
     try {
         co_await std::move(sent);
     } catch (const core::Error& error) {
