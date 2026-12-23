@@ -100,7 +100,12 @@ FakeObject::~FakeObject() {
 }
 
 void FakeObject::reply(const std::string& method, const std::string& text) {
-    script_->replies.insert_or_assign(method, parsed(text));
+    auto value = parsed(text);
+    // The method handler answers with it as the tuple of the out arguments.
+    if (!value.get_type().is_subtype_of(Glib::VariantType("r"))) {
+        throw std::invalid_argument("a reply is the tuple of the out arguments, as in `(1,)`");
+    }
+    script_->replies.insert_or_assign(method, std::move(value));
 }
 
 void FakeObject::set_property(const std::string& name, const std::string& text, bool invalidate) {

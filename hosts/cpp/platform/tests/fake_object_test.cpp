@@ -97,5 +97,6 @@ TEST_CASE("a scripted object refuses what GLib refuses", "[platform][dbus][fakes
     CHECK_THROWS(fakes::FakeObject(w.bus->connect(), kDaemonPath, "not xml"));
     fakes::FakeObject object(w.bus->connect(), kDaemonPath, kDaemonXml);
     CHECK_THROWS(object.reply("List", "('unclosed"));
+    CHECK_THROWS_AS(object.reply("List", "'not a tuple'"), std::invalid_argument);
     CHECK_THROWS(object.set_property("Level", "(", false));
 }
