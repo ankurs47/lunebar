@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace lunebar::ui {
 
@@ -23,7 +24,7 @@ public:
                                                     const Glib::RefPtr<Pango::Context>& context);
 
     /// The layout drawn for a box of this size: the same one while the box and the context's state
-    /// stay (scale, font options), so a glyph repaints at one size on every colour or hover
+    /// stay (scale, font options), so a glyph repaints at one size on every color or hover
     /// change.
     [[nodiscard]] Glib::RefPtr<Pango::Layout> layout(double width, double height);
 
@@ -54,7 +55,7 @@ private:
     // The last shaping, by what it was for: the box and the context's state.
     double kept_width_ = 0;
     double kept_height_ = 0;
-    guint kept_serial_ = 0;
+    unsigned kept_serial_ = 0;
     Shaped kept_;
 };
 

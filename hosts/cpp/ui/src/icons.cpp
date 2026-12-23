@@ -95,8 +95,9 @@ bool glyph_covers(std::uint32_t codepoint) {
     if (!Gdk::Display::get_default()) {
         return false;
     }
-    // Never destroyed: a static's destructor would run after GTK has gone.
-    static Gtk::Label* const label = Gtk::make_managed<Gtk::Label>();
+    // Never destroyed: a static's destructor would run after GTK has gone. Not `make_managed`,
+    // which leaves a widget with no parent floating.
+    static Gtk::Label* const label = new Gtk::Label();
     return glyph_covered(label->get_pango_context(), codepoint);
 }
 

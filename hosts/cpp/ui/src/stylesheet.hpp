@@ -23,7 +23,7 @@ struct StyleSource {
     bool operator==(const StyleSource&) const = default;
 };
 
-/// Whether this GTK has the system colour scheme setting (4.20 and later).
+/// Whether this GTK has the system color scheme setting (4.20 and later).
 [[nodiscard]] bool follows_color_scheme(const Glib::RefPtr<Gtk::Settings>& settings);
 
 /// One CSS source in a GTK provider of its own, reloaded atomically: a reload that does not parse

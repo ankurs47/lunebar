@@ -72,6 +72,8 @@ bool glyph_covered(const Glib::RefPtr<Pango::Context>& context, std::uint32_t co
     bool has = false;
     if (const auto font = context->load_font(description);
         font && codepoint <= static_cast<std::uint32_t>(G_MAXINT)) {
+        // The context's language: pangomm has no binding for `pango_language_get_default()`,
+        // which a widget's context returns anyway.
         has = font->get_coverage(context->get_language())->get(static_cast<int>(codepoint)) !=
               Pango::Coverage::Level::NONE;
     }
@@ -112,7 +114,7 @@ Glyph::Shaped Glyph::shape(double width, double height) const {
 // The shaped layout for a box of this size, kept while the size and the context's state (scale,
 // font options) stay.
 const Glyph::Shaped& Glyph::shaped(double width, double height) {
-    const guint serial = context_->get_serial();
+    const unsigned serial = context_->get_serial();
     if (!kept_.layout || kept_width_ != width || kept_height_ != height || kept_serial_ != serial) {
         kept_ = shape(width, height);
         kept_width_ = width;
@@ -130,6 +132,9 @@ void Glyph::draw(const Glib::RefPtr<Gdk::Snapshot>& snapshot, double width, doub
                  const Gdk::RGBA& color) {
     const Shaped& shaping = shaped(width, height);
     const auto target = std::dynamic_pointer_cast<Gtk::Snapshot>(snapshot);
+    if (!target) {
+        return; // not a GtkSnapshot, which GTK always passes: nothing to draw on
+    }
     target->save();
     target->translate(Gdk::Graphene::Point(shaping.x, shaping.y));
     target->append_layout(shaping.layout, color);
