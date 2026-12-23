@@ -5,7 +5,9 @@
 #include <glibmm/variant.h>
 
 #include <map>
+#include <set>
 #include <stdexcept>
+#include <utility>
 
 namespace lunebar::fakes {
 
@@ -44,9 +46,42 @@ void announce(const platform::dbus::Connection& connection, const std::string& p
 } // namespace
 
 struct FakeObject::Script {
+    struct Error {
+        std::string name;
+        std::string message;
+    };
+    using Invocation = Glib::RefPtr<Gio::DBus::MethodInvocation>;
+
     std::map<std::string, Glib::VariantBase> replies;
+    std::map<std::string, Error> errors;
     std::map<std::string, Glib::VariantBase> properties;
     std::vector<std::string> calls;
+    std::set<std::string> held;
+    std::vector<std::pair<std::string, Invocation>> pending;
+
+    void call(const std::string& method, const Glib::VariantContainerBase& params,
+              const Invocation& invocation) {
+        calls.push_back(method + " " + params.print());
+        if (held.contains(method)) {
+            pending.emplace_back(method, invocation);
+        } else {
+            answer(method, invocation);
+        }
+    }
+
+    // The error the test set, else the reply it set, else the empty tuple.
+    void answer(const std::string& method, const Invocation& invocation) const {
+        if (const auto error = errors.find(method); error != errors.end()) {
+            g_dbus_method_invocation_return_dbus_error(
+                invocation->gobj(), error->second.name.c_str(), error->second.message.c_str());
+            return;
+        }
+        const auto found = replies.find(method);
+        invocation->return_value(
+            found == replies.end()
+                ? Glib::VariantContainerBase::create_tuple(std::vector<Glib::VariantBase>{})
+                : Glib::VariantBase::cast_dynamic<Glib::VariantContainerBase>(found->second));
+    }
 };
 
 FakeObject::FakeObject(platform::dbus::Connection connection, std::string path,
@@ -69,12 +104,7 @@ FakeObject::FakeObject(platform::dbus::Connection connection, std::string path,
                  const Glib::ustring&, const Glib::ustring& method,
                  const Glib::VariantContainerBase& params,
                  const Glib::RefPtr<Gio::DBus::MethodInvocation>& invocation) {
-            script->calls.push_back(std::string(method) + " " + params.print());
-            const auto found = script->replies.find(method);
-            invocation->return_value(
-                found == script->replies.end()
-                    ? Glib::VariantContainerBase::create_tuple(std::vector<Glib::VariantBase>{})
-                    : Glib::VariantBase::cast_dynamic<Glib::VariantContainerBase>(found->second));
+            script->call(method, params, invocation);
         },
         [script](Glib::VariantBase& property, const platform::dbus::Connection&,
                  const Glib::ustring&, const Glib::ustring&, const Glib::ustring&,
@@ -106,6 +136,33 @@ void FakeObject::reply(const std::string& method, const std::string& text) {
         throw std::invalid_argument("a reply is the tuple of the out arguments, as in `(1,)`");
     }
     script_->replies.insert_or_assign(method, std::move(value));
+}
+
+void FakeObject::reply_error(const std::string& method, const std::string& name,
+                             const std::string& message) {
+    script_->errors.insert_or_assign(method, Script::Error{.name = name, .message = message});
+}
+
+void FakeObject::hold(const std::string& method) {
+    script_->held.insert(method);
+}
+
+void FakeObject::release(const std::string& method) {
+    script_->held.erase(method);
+    auto& pending = script_->pending;
+    for (auto& [held, invocation] : std::exchange(pending, {})) {
+        if (held == method) {
+            script_->answer(held, invocation);
+        } else {
+            pending.emplace_back(held, std::move(invocation));
+        }
+    }
+}
+
+void FakeObject::emit_signal(const std::string& signal, const std::string& text) {
+    const auto params = parsed(text);
+    connection_->emit_signal(path_, iface_, signal, {},
+                             Glib::VariantBase::cast_dynamic<Glib::VariantContainerBase>(params));
 }
 
 void FakeObject::set_property(const std::string& name, const std::string& text, bool invalidate) {

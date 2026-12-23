@@ -27,6 +27,16 @@ public:
     /// What `method` answers from now on: the text of its out arguments' tuple. Throws
     /// `Glib::Error` for text GLib cannot parse.
     void reply(const std::string& method, const std::string& text);
+    /// What `method` answers from now on: the remote error `name` with `message`.
+    void reply_error(const std::string& method, const std::string& name,
+                     const std::string& message);
+    /// Leaves each call to `method` unanswered until `release`.
+    void hold(const std::string& method);
+    /// Answers the held calls to `method` as it would be answered unheld, and stops holding it.
+    void release(const std::string& method);
+    /// Emits `signal` from the object; `text` is the tuple of its arguments. Throws `Glib::Error`
+    /// for text GLib cannot parse.
+    void emit_signal(const std::string& signal, const std::string& text);
     /// Sets a property and announces it: with its value, or (`invalidate`) by name only.
     void set_property(const std::string& name, const std::string& text, bool invalidate);
     /// Each call so far, as `Method (args)` or `set Name value`.
