@@ -1,6 +1,7 @@
 #include "lunebar/platform/gio_process_executor.hpp"
 
 #include "lunebar/core/error.hpp"
+#include "lunebar/core/text.hpp"
 #include "lunebar/platform/gio_call.hpp"
 
 #include <giomm/inputstream.h>
@@ -53,6 +54,17 @@ int exit_status(const Glib::RefPtr<Gio::Subprocess>& process) {
     return process->get_if_signaled() ? 128 + process->get_term_sig() : process->get_exit_status();
 }
 
+/// What a child wrote, as valid UTF-8: bytes that are not become U+FFFD instead of failing the
+/// call.
+std::string lossy_text(const Glib::RefPtr<Glib::Bytes>& bytes) {
+    if (!bytes) {
+        return {};
+    }
+    gsize size = 0;
+    const auto* data = static_cast<const char*>(bytes->get_data(size));
+    return core::to_valid_utf8(std::string_view(data, size));
+}
+
 /// Kills the child when it goes out of scope; a child that has exited is left alone by GIO.
 struct ChildGuard {
     Glib::RefPtr<Gio::Subprocess> process;
@@ -74,6 +86,37 @@ struct Session : std::enable_shared_from_this<Session> {
     std::optional<int> status;
     std::deque<std::string> writes;
     bool writing = false;
+
+    /// A child that cannot be started because its program is missing: posts the shell's "not
+    /// found" on stderr, then exit 127, once the caller has its handle.
+    void end_not_found(core::Scheduler& scheduler, const std::string& program) {
+        scheduler.post([self = shared_from_this(), program] {
+            if (self->closed) {
+                return;
+            }
+            // Open while stderr is delivered: a handler that frees the stream ends it there.
+            if (self->callbacks.on_stderr) {
+                self->callbacks.on_stderr(std::format("{}: not found", program));
+            }
+            if (self->closed) {
+                return;
+            }
+            self->closed = true;
+            if (self->callbacks.on_exit) {
+                self->callbacks.on_exit(127, std::nullopt);
+            }
+        });
+    }
+
+    /// Starts reading both pipes and waiting for the child to exit.
+    void start() {
+        pending = 3;
+        read(process->get_stdout_pipe(), true);
+        read(process->get_stderr_pipe(), false);
+        process->wait_async([self = shared_from_this()](
+                                Glib::RefPtr<Gio::AsyncResult>& result) { self->waited(result); },
+                            cancellable);
+    }
 
     void read(const Glib::RefPtr<Gio::InputStream>& input, bool is_stdout) {
         input->read_bytes_async(
@@ -214,31 +257,10 @@ std::unique_ptr<core::ProcessStream> GioProcessExecutor::spawn(const ProcessSpec
         if (!program_not_found(error)) {
             throw error_from_glib(error);
         }
-        // Ends once the caller has its handle, as a shell's would.
-        scheduler_.post([session, program = spec.argv.front()] {
-            if (session->closed) {
-                return;
-            }
-            // Open while stderr is delivered: a handler that frees the stream ends it there.
-            if (session->callbacks.on_stderr) {
-                session->callbacks.on_stderr(std::format("{}: not found", program));
-            }
-            if (session->closed) {
-                return;
-            }
-            session->closed = true;
-            if (session->callbacks.on_exit) {
-                session->callbacks.on_exit(127, std::nullopt);
-            }
-        });
+        session->end_not_found(scheduler_, spec.argv.front());
         return std::make_unique<GioProcessStream>(std::move(session));
     }
-    session->pending = 3;
-    session->read(session->process->get_stdout_pipe(), true);
-    session->read(session->process->get_stderr_pipe(), false);
-    session->process->wait_async(
-        [session](Glib::RefPtr<Gio::AsyncResult>& result) { session->waited(result); },
-        session->cancellable);
+    session->start();
     return std::make_unique<GioProcessStream>(std::move(session));
 }
 
@@ -264,13 +286,16 @@ GioProcessExecutor::run(ProcessSpec spec, std::chrono::milliseconds timeout, std
                          const Glib::RefPtr<Gio::Cancellable>& cancel) {
             // A call that is stopped or times out must not leave its child running.
             cancel->signal_cancelled().connect([process] { process->force_exit(); });
-            process->communicate_utf8_async(input, slot, cancel);
+            // Bytes, not UTF-8 text: that API rejects output that is not valid UTF-8, and
+            // truncates input at a NUL.
+            process->communicate_async(Glib::Bytes::create(input.data(), input.size()), slot,
+                                       cancel);
         },
         [process](const Glib::RefPtr<Gio::AsyncResult>& result) {
             core::ProcessOutput out;
-            auto [standard, error] = process->communicate_utf8_finish(result);
-            out.stdout_text = standard.raw();
-            out.stderr_text = error.raw();
+            const auto [standard, error] = process->communicate_finish(result);
+            out.stdout_text = lossy_text(standard);
+            out.stderr_text = lossy_text(error);
             out.exit_code = exit_status(process);
             return out;
         });

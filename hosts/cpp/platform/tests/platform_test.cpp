@@ -577,6 +577,28 @@ TEST_CASE("run without input returns the child's output, with end-of-file on std
     CHECK(output->stdout_text == "done\n");
 }
 
+TEST_CASE("run returns output that is not UTF-8, lossily, and input with a NUL whole",
+          "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+    TaskScope scope;
+
+    std::optional<core::ProcessOutput> output;
+    std::optional<ErrorKind> failure;
+    // Latin-1 on stdout and stderr, then what was read on stdin counted in bytes.
+    scope.spawn(
+        run_and_record(executor,
+                       {.argv = {"sh", "-c", "printf 'calf\\351'; printf 'bad\\377' >&2; wc -c"},
+                        .stdin_data = std::string("a\0b", 3)},
+                       2s, scope.stop_token(), output, failure));
+    REQUIRE(loop.pump([&] { return output || failure; }));
+    REQUIRE(output);
+    CHECK(output->stdout_text.starts_with("calf\xEF\xBF\xBD"));
+    CHECK(output->stdout_text.find("3") != std::string::npos);
+    CHECK(output->stderr_text == "bad\xEF\xBF\xBD");
+}
+
 TEST_CASE("run that is stopped before it starts launches nothing", "[platform][process]") {
     TestContext loop;
     GlibScheduler sched(loop.get());
