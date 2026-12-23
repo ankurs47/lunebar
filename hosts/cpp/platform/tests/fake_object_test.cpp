@@ -138,8 +138,14 @@ TEST_CASE("a scripted object can fail, hold a call and emit a signal", "[platfor
             seen.push_back(std::string(signal) + " " + parameters.print().raw());
         },
         kDaemon, kDaemon, "Changed", kDaemonPath);
-    object.emit_signal("Changed", "(1,)");
-    CHECK(w.loop.pump([&] { return !seen.empty(); }));
-    CHECK(seen == std::vector<std::string>{"Changed (1,)"});
+    // The match rule reaches the bus after `signal_subscribe` returns, and a signal sent before
+    // it is lost: send until one arrives.
+    for (int attempt = 0; attempt < 50 && seen.empty(); ++attempt) {
+        object.emit_signal("Changed", "(1,)");
+        static_cast<void>(
+            w.loop.pump([&] { return !seen.empty(); }, std::chrono::milliseconds(100)));
+    }
+    REQUIRE_FALSE(seen.empty());
+    CHECK(seen.front() == "Changed (1,)");
     client->signal_unsubscribe(subscription);
 }
