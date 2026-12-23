@@ -53,7 +53,7 @@ namespace {
 
 class Followed final : public app::ServiceFake {
 public:
-    void set(const Value&) override {}
+    void set(const Value& /*snapshot*/) override {}
     bool set_on_follow(const Value& snapshot) override {
         if (!snapshot.is_null()) {
             throw contract::HostError::invalid("snapshot: expected null");
