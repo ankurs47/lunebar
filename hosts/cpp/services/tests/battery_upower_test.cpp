@@ -101,3 +101,24 @@ TEST_CASE("the display device and the listed devices make the snapshot",
     CHECK(snapshot.devices[0].kind == "mouse");
     CHECK(snapshot.devices[0].state == "charging");
 }
+
+TEST_CASE("an empty device list still gives the snapshot its first values",
+          "[services][battery][upower]") {
+    Running r;
+    if (!r.bus) {
+        SKIP("no dbus-daemon");
+    }
+    const auto server = r.bus->connect();
+    platform::dbus::NameOwner owner(server, kName, [](bool) {});
+    fakes::FakeObject root(server, kRoot, kRootXml);
+    root.reply("EnumerateDevices", "(@ao [],)");
+    root.set_property("OnBattery", "true", false);
+    fakes::FakeObject display(server, kDisplay, kDeviceXml);
+    describe(display, "uint32 2", "54.0", "uint32 2");
+
+    const auto upower = UPower::make(r.scheduler, Bus::given(r.bus->connect()));
+    upower->follow(true);
+    REQUIRE(r.loop.pump([&] { return upower->snapshot().display.has_value(); }));
+    CHECK(upower->snapshot().on_battery);
+    CHECK(upower->snapshot().devices.empty());
+}
