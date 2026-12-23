@@ -95,6 +95,9 @@ bool glyph_covers(std::uint32_t codepoint) {
     if (!Gdk::Display::get_default()) {
         return false;
     }
+    // GTK's widgets draw with the same default Cairo font map, so this answers as a widget's
+    // context would; coverage depends on the font alone. A Pango context needs no GTK, so it may
+    // be released at exit.
     static const auto context = Pango::CairoFontMap::get_default()->create_context();
     return glyph_covered(context, codepoint);
 }
