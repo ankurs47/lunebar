@@ -46,6 +46,10 @@ struct Running {
     testing::TestContext loop;
     platform::GlibScheduler scheduler{loop.get()};
     std::optional<fakes::PrivateBus> bus = fakes::PrivateBus::start();
+
+    // GIO frees a signal subscription's slot from an idle on the main context, after the
+    // subscriber is gone: let it run before the test ends.
+    ~Running() { loop.pump_for(std::chrono::milliseconds(20)); }
 };
 
 // A player named `kName`, playing a track 20 seconds in.
