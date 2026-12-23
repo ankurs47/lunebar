@@ -326,6 +326,7 @@ if get_option('tests')
         'platform/tests/dbus_variant_test.cpp',
         'platform/tests/fake_object_test.cpp',
         'platform/tests/fake_server_test.cpp',
+        'platform/tests/line_server_test.cpp',
         'platform/tests/pulse_test.cpp',
         include_directories: [lunebar_inc, include_directories('platform/tests')],
         dependencies: [platform_dep, fakes_dep, catch2_dep],
