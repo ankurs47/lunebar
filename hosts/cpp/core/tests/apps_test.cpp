@@ -150,15 +150,18 @@ TEST_CASE("faking the apps during a read is not undone by it", "[core][apps]") {
 
 TEST_CASE("a stale read that fails leaves the newer read's change note alone", "[core][apps]") {
     Fixture f;
+    std::promise<void> started;
     std::promise<void> release;
     std::atomic<bool> first = true;
     f.source.while_reading = [&] {
         if (first.exchange(false)) {
+            started.set_value();
             release.get_future().wait(); // read A is held open
         }
     };
     f.source.fail(core::Error::failed("no apps"));
     CHECK_FALSE(f.index.lookup_now("code")); // read A, to fail
+    started.get_future().wait();             // A has latched the failure
     f.index.fake({app("faked")});            // A is stale now
     f.index.changed();
     CHECK_FALSE(f.index.lookup_now("code")); // read B
