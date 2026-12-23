@@ -223,6 +223,15 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
      "try { __host.service_write('gadget', null, null, 'level', 3); }\n"
      "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
+    {"t/service_acquire_after_quit.js",
+     "__host.quit();\n"
+     "try { __host.service_acquire('gadget', 'live'); }\n"
+     "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
+    {"t/service_call_async.js", "__host.set_dispatch((id, kind, payload) => "
+                                "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+                                "const token = __host.token();\n"
+                                "__host.service_call_async('nope', 'echo', [], token, 1);\n"
+                                "__host.service_call_async('gadget', 'nope', [], token, 2);\n"},
     {"t/service_configure.js", "__host.service_configure('gadget', { linger: 0 });\n"
                                "try { __host.service_configure('gadget', { lingers: 0 }); }\n"
                                "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
@@ -1125,4 +1134,23 @@ TEST_CASE("caps are what the registry was told the backend can do") {
     f.services.set_caps(services::Caps().with(services::Cap::Quit));
     f.import_ok("lunebar:/t/service_configure.js");
     CHECK(f.records.back() == "true");
+}
+
+TEST_CASE("an unknown service is a bad argument, not a config error, but a failed call is the "
+          "config's",
+          "[bridge][service]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_call_async.js");
+    REQUIRE(f.records.size() == 2);
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring("service_call_async: no service"));
+    CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("gadget: no async method 'nope'"));
+    CHECK_THAT(f.records[1], !Catch::Matchers::ContainsSubstring("service_call_async:"));
+}
+
+TEST_CASE("a lease cannot be taken once the runtime is shutting down", "[bridge][service]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_acquire_after_quit.js");
+    CHECK(f.records ==
+          std::vector<std::string>{"Error: service_acquire: the runtime has shut down"});
+    CHECK(f.gadget->feed_log.empty());
 }

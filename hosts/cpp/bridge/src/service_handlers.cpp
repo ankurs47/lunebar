@@ -70,8 +70,9 @@ ServiceHandlers::service_open(std::string name, contract::bindings::EventEmitter
 
 Value ServiceHandlers::service_call(std::string name, std::string method,
                                     std::span<const Value> args) {
+    const auto found = service(name);
     try {
-        return service(name)->call(method, args);
+        return found->call(method, args);
     } catch (const HostError& error) {
         throw services::for_config(error);
     }
@@ -80,15 +81,16 @@ Value ServiceHandlers::service_call(std::string name, std::string method,
 core::Task<Value> ServiceHandlers::service_call_async(std::string name, std::string method,
                                                       contract::ValueArray args,
                                                       std::stop_token stop) {
+    const auto found = service(name);
     try {
-        co_return co_await service(name)->call_async(std::move(method), std::move(args),
-                                                     std::move(stop));
+        co_return co_await found->call_async(std::move(method), std::move(args), std::move(stop));
     } catch (const HostError& error) {
         throw services::for_config(error);
     }
 }
 
 Value ServiceHandlers::service_acquire(std::string name, std::string feed) {
+    bridge_.require_running("service_acquire");
     auto lease = feeds(name)->acquire(feed);
     if (!lease) {
         throw HostError::invalid(std::format("no feed '{}'", feed));
@@ -104,9 +106,10 @@ Value ServiceHandlers::service_touch(std::string name, std::string feed) {
 
 Value ServiceHandlers::service_write(std::string name, std::optional<std::string> list,
                                      const Value& id, std::string field, const Value& value) {
+    const auto found = service(name);
     try {
-        service(name)->write(list ? std::optional<std::string_view>(*list) : std::nullopt, id,
-                             field, value);
+        found->write(list ? std::optional<std::string_view>(*list) : std::nullopt, id, field,
+                     value);
     } catch (const HostError& error) {
         throw services::for_config(error);
     }
