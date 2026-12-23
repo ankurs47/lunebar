@@ -486,6 +486,8 @@ if get_option('tests')
             # What `system` reads: the mounts' sizes and the machine's tick and page.
             '--allow-system', 'sys/statvfs.h',
             '--allow-system', 'unistd.h',
+            # A compositor's IPC speaks JSON.
+            '--allow-system', 'nlohmann/',
             meson.current_source_dir() / 'include/lunebar/services',
             meson.current_source_dir() / 'services/src',
         ],
