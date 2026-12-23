@@ -200,11 +200,51 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1
         run: meson test -C hosts/cpp/build-${{ matrix.name }} --print-errorlogs
 
+  # clang-tidy over the C++ host, report only for now: the findings are counted per check in the job
+  # summary. It turns blocking (drop `continue-on-error`) once the count is zero.
+  tidy:
+    name: C++23 host clang-tidy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        uses: ./.github/actions/apt-install
+        with:
+          lists: tools/ci/apt-cpp.txt
+      - name: Configure and build (generated sources)
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          meson setup hosts/cpp/build-tidy hosts/cpp
+          meson compile -C hosts/cpp/build-tidy
+      - name: Run clang-tidy
+        continue-on-error: true
+        working-directory: hosts/cpp
+        run: |
+          run-clang-tidy -quiet -p build-tidy -j"$(nproc)" \
+            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|builtins|testing|pick)/(src|tests)/[^/]*\.cpp$' \
+            > "$RUNNER_TEMP/tidy.txt" 2>&1 || true
+          {
+            echo "### clang-tidy findings by check"
+            echo '```'
+            grep -o '\[[a-z0-9.,-]*\]$' "$RUNNER_TEMP/tidy.txt" | sort | uniq -c | sort -rn || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -c 'warning:' "$RUNNER_TEMP/tidy.txt" || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: clang-tidy
+          path: ${{ runner.temp }}/tidy.txt
+          if-no-files-found: ignore
+
   # The one check main's branch protection requires; jobs added above go in `needs`.
   ok:
     name: CI ok
     if: always()
-    needs: [build, cpp, sanitizers, lint, secrets, smoke]
+    needs: [build, cpp, tidy, sanitizers, lint, secrets, smoke]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
