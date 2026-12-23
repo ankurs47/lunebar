@@ -74,22 +74,17 @@ core::Task<void> Waits::until(Until what, const Model& model) {
     const auto gate = std::make_shared<core::ReadyGate>();
     const auto kind = what.kind;
     waits_->emplace(id, Wait{.until = std::move(what), .gate = gate});
-    return wait_for(&scheduler_, waits_, id, gate, kind);
+    return wait_for(&scheduler_, Forget(waits_, id), gate, kind);
 }
 
-core::Task<void> Waits::wait_for(core::Scheduler* scheduler, std::weak_ptr<List> list,
-                                 std::uint64_t id, std::shared_ptr<core::ReadyGate> gate,
-                                 Until::Kind kind) {
-    // However the wait ends, its entry goes with it.
-    struct Forget {
-        std::weak_ptr<List> list;
-        std::uint64_t id;
-        ~Forget() {
-            if (const auto found = list.lock()) {
-                found->erase(id);
-            }
-        }
-    } const forget{std::move(list), id};
+Waits::Forget::~Forget() {
+    if (const auto found = list.lock()) {
+        found->erase(id);
+    }
+}
+
+core::Task<void> Waits::wait_for(core::Scheduler* scheduler, Forget /*forget*/,
+                                 std::shared_ptr<core::ReadyGate> gate, Until::Kind kind) {
     const auto within = kind == Until::Kind::Activated ? kActivatedWithin : kScannedWithin;
     try {
         co_await gate->wait(*scheduler, within, {});
