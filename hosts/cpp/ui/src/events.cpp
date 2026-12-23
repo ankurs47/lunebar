@@ -18,12 +18,16 @@ using contract::Value;
 namespace {
 
 /// What a GTK callback is handed: the sink, which lives as long as the connection.
-struct Slot {
+struct Slot : std::enable_shared_from_this<Slot> {
+    explicit Slot(EventSink sink) : send(std::move(sink)) {}
+
     EventSink send;
-    GtkWidget* widget = nullptr;
 
     // GTK callbacks are C: nothing may unwind into them.
-    void report(Value value) const noexcept {
+    void report(Value value) noexcept {
+        // JS can free this connection from inside the handler (a click that closes its own
+        // popover); the slot stays until the handler returns.
+        const auto keep = shared_from_this();
         try {
             send(std::move(value));
         } catch (const std::exception& error) {
@@ -41,26 +45,35 @@ void require_kind(GtkWidget* widget, GType type, std::string_view what, std::str
 /// Ties `slot` to the signal handler `id` on `object` (a ref is held), so dropping the connection
 /// disconnects before the slot goes.
 std::unique_ptr<Connection> signal_connection(gpointer object, gulong id,
-                                              std::unique_ptr<Slot> slot) {
+                                              std::shared_ptr<Slot> slot) {
     g_object_ref(object);
     return std::make_unique<Connection>([object, id, slot = std::move(slot)] {
-        g_signal_handler_disconnect(object, id);
+        // A disposed object has dropped its handlers already.
+        if (g_signal_handler_is_connected(object, id) != FALSE) {
+            g_signal_handler_disconnect(object, id);
+        }
         g_object_unref(object);
     });
 }
 
+// The widget owns its controller, and disposing the widget (a window destroyed before this
+// connection is freed) drops it: a ref of our own keeps the pointer valid to check.
 std::unique_ptr<Connection> controller_connection(GtkWidget* widget, GtkEventController* controller,
-                                                  std::unique_ptr<Slot> slot) {
+                                                  std::shared_ptr<Slot> slot) {
     g_object_ref(widget);
+    g_object_ref(controller);
     gtk_widget_add_controller(widget, controller);
     return std::make_unique<Connection>([widget, controller, slot = std::move(slot)] {
-        gtk_widget_remove_controller(widget, controller);
+        if (gtk_event_controller_get_widget(controller) == widget) {
+            gtk_widget_remove_controller(widget, controller);
+        }
+        g_object_unref(controller);
         g_object_unref(widget);
     });
 }
 
-std::unique_ptr<Slot> slot_for(GtkWidget* widget, EventSink send) {
-    return std::make_unique<Slot>(Slot{std::move(send), widget});
+std::shared_ptr<Slot> slot_for(EventSink send) {
+    return std::make_shared<Slot>(std::move(send));
 }
 
 void on_notify(GObject*, GParamSpec*, gpointer data) {
@@ -101,7 +114,7 @@ void on_activate(GtkEntry* entry, gpointer data) {
 std::unique_ptr<Connection> connect_signal(GtkWidget* widget, std::string_view event,
                                            EventSink& send) {
     const auto connect = [&](GCallback callback, const char* signal) {
-        auto slot = slot_for(widget, std::move(send));
+        auto slot = slot_for(std::move(send));
         const auto id = g_signal_connect(widget, signal, callback, slot.get());
         return signal_connection(widget, id, std::move(slot));
     };
@@ -129,8 +142,9 @@ std::unique_ptr<Connection> connect_signal(GtkWidget* widget, std::string_view e
 }
 
 void on_released(GtkGestureClick* gesture, int, double x, double y, gpointer data) {
-    const auto* slot = static_cast<Slot*>(data);
-    if (gtk_widget_contains(slot->widget, x, y) != FALSE) {
+    auto* slot = static_cast<Slot*>(data);
+    const auto widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+    if (widget != nullptr && gtk_widget_contains(widget, x, y) != FALSE) {
         slot->report(Value(static_cast<std::int64_t>(
             gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture)))));
     }
@@ -150,7 +164,7 @@ void on_leave(GtkEventControllerMotion*, gpointer data) {
 }
 
 gboolean on_hold_event(GtkEventControllerLegacy*, GdkEvent* event, gpointer data) {
-    const auto* slot = static_cast<Slot*>(data);
+    auto* slot = static_cast<Slot*>(data);
     switch (gdk_event_get_event_type(event)) {
     case GDK_BUTTON_PRESS:
     case GDK_TOUCH_BEGIN:
@@ -171,7 +185,7 @@ gboolean on_hold_event(GtkEventControllerLegacy*, GdkEvent* event, gpointer data
 
 std::unique_ptr<Connection> connect_controller(GtkWidget* widget, std::string_view event,
                                                EventSink send) {
-    auto slot = slot_for(widget, std::move(send));
+    auto slot = slot_for(std::move(send));
     const auto data = slot.get();
     GtkEventController* controller = nullptr;
     if (event == "click") {
@@ -205,7 +219,7 @@ std::unique_ptr<Connection> connect_event(GtkWidget* widget, std::string_view ev
     if (event.starts_with("notify::")) {
         const auto [holder, spec, keep] = PropertyBinder::locate(
             G_OBJECT(widget), event.substr(std::string_view("notify::").size()));
-        auto slot = slot_for(widget, std::move(send));
+        auto slot = slot_for(std::move(send));
         const auto signal = std::format("notify::{}", spec->name);
         const auto id = g_signal_connect(holder, signal.c_str(), G_CALLBACK(on_notify), slot.get());
         return signal_connection(holder, id, std::move(slot));

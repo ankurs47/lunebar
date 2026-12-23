@@ -3,8 +3,11 @@
 #include "lunebar/engine/quickjs_engine.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 
+#include <gtk/gtk.h>
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>

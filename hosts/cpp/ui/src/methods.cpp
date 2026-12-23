@@ -57,8 +57,10 @@ void invoke_method(GtkWidget* widget, std::string_view method, std::span<const V
         gtk_level_bar_remove_offset_value(GTK_LEVEL_BAR(widget), args.string(0).c_str());
     } else if (GTK_IS_STACK(widget) && method == "add_named") {
         const auto child = child_of(args.u32(0));
+        // Every argument first: a bad name must not leave the child detached.
+        const auto name = args.string(1);
         unparent(child);
-        gtk_stack_add_named(GTK_STACK(widget), child, args.string(1).c_str());
+        gtk_stack_add_named(GTK_STACK(widget), child, name.c_str());
     } else {
         throw HostError::invalid(
             std::format("{} has no method '{}'", G_OBJECT_TYPE_NAME(widget), method));
