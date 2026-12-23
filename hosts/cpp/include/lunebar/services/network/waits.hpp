@@ -82,10 +82,21 @@ private:
     };
     using List = std::map<std::uint64_t, Wait>;
 
+    /// Takes a wait's entry out of the list when it is destroyed. A parameter of the wait's
+    /// coroutine, so it goes with the frame even if the task is dropped before it ever ran.
+    struct Forget {
+        std::weak_ptr<List> list;
+        std::uint64_t id;
+
+        Forget(std::weak_ptr<List> from, std::uint64_t entry) : list(std::move(from)), id(entry) {}
+        Forget(Forget&&) noexcept = default;
+        Forget& operator=(Forget&&) = delete;
+        ~Forget();
+    };
+
     // Lazy and eager parts apart: the list entry is made when `until` is called, not on first poll.
-    static core::Task<void> wait_for(core::Scheduler* scheduler, std::weak_ptr<List> list,
-                                     std::uint64_t id, std::shared_ptr<core::ReadyGate> gate,
-                                     Until::Kind kind);
+    static core::Task<void> wait_for(core::Scheduler* scheduler, Forget forget,
+                                     std::shared_ptr<core::ReadyGate> gate, Until::Kind kind);
     static core::Task<void> settled(std::expected<void, std::string> result);
 
     core::Scheduler& scheduler_;

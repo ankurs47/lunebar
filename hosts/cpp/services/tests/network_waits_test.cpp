@@ -113,6 +113,16 @@ TEST_CASE("a scan waits for the last scan to move, and takes what it has after a
     CHECK(last_scan(Model{}) == -1);
 }
 
+TEST_CASE("a wait dropped before it ran leaves nothing behind", "[services][network]") {
+    testing::FakeScheduler scheduler;
+    Waits waits(scheduler);
+    {
+        auto dropped = waits.until(Until::activated("/AC/1"), model(1, 0));
+        CHECK(waits.pending() == 1);
+    }
+    CHECK(waits.pending() == 0);
+}
+
 TEST_CASE("every wait fails when the session ends", "[services][network]") {
     Waiting w;
     w.start(Until::activated("/AC/1"), model(1, 0));
