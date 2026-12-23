@@ -1,4 +1,5 @@
 ui_sources = files(
+    'src/bars.cpp',
     'src/containers.cpp',
     'src/events.cpp',
     'src/glyph.cpp',
@@ -18,7 +19,9 @@ gtkmm_dep = dependency('gtkmm-4.0', include_type: 'system')
 # `g_param_value_is_valid` is GLib 2.74.
 gobject_dep = dependency('gobject-2.0', version: '>=2.74', include_type: 'system')
 
-ui_deps = [core_dep, contract_dep, gtk_dep, gtkmm_dep, gobject_dep]
+layer_shell_dep = dependency('gtk4-layer-shell-0', include_type: 'system')
+
+ui_deps = [core_dep, contract_dep, gtk_dep, gtkmm_dep, gobject_dep, layer_shell_dep]
 
 # The embedded icons (`data/icons/`, shared with the Rust host), compiled into the library. A new
 # icon is listed in `icons.gresource.xml`; a test checks that every file there is.

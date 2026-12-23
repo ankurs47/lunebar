@@ -153,6 +153,7 @@ if get_option('tests')
     ui_test_exe = executable(
         'ui_test',
         'ui/tests/ui_main.cpp',
+        'ui/tests/bars_test.cpp',
         'ui/tests/events_test.cpp',
         'ui/tests/icons_test.cpp',
         'ui/tests/property_binder_test.cpp',

@@ -1,0 +1,172 @@
+#include "lunebar/contract/host_error.hpp"
+#include "lunebar/ui/bars.hpp"
+
+#include <gtk/gtk.h>
+#include <gtk4-layer-shell.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace lunebar;
+using contract::HostError;
+using contract::Value;
+
+namespace {
+
+Value window_value() {
+    return Value::object({{"name", Value("main")},
+                          {"position", Value("bottom")},
+                          {"layer", Value("overlay")},
+                          {"height", Value(std::int64_t{30})},
+                          {"exclusive", Value(false)},
+                          {"namespace", Value("x")},
+                          {"classes", Value::array({Value("bar"), Value("main")})},
+                          {"margin", Value::object({{"top", Value(std::int64_t{4})},
+                                                    {"left", Value(std::int64_t{8})}})},
+                          {"hide_on_fullscreen", Value(true)}});
+}
+
+Value placement_value() {
+    return Value::object(
+        {{"key", Value("main@DP-1")}, {"output", Value("DP-1")}, {"window", window_value()}});
+}
+
+core::Placement placement_on(const std::string& output) {
+    core::Placement placement;
+    placement.key = "main@" + output;
+    placement.output = output;
+    placement.window.name = "main";
+    placement.window.height = 30;
+    placement.window.classes = {"bar", "main"};
+    placement.window.margin = {4, 0, 0, 8};
+    return placement;
+}
+
+// The first output there is: the headless compositor has one.
+GdkMonitor* some_monitor() {
+    const auto outputs = ui::describe_outputs();
+    REQUIRE_FALSE(outputs.items().empty());
+    return ui::find_monitor(*outputs.items()[0].get("connector").as_str());
+}
+
+} // namespace
+
+TEST_CASE("a placement is read from what the JS layer sends", "[ui][bars]") {
+    const auto placement = ui::placement_from_value(placement_value());
+    CHECK(placement.key == "main@DP-1");
+    CHECK(placement.output == "DP-1");
+    CHECK(placement.window.name == "main");
+    CHECK(placement.window.bottom);
+    CHECK_FALSE(placement.window.exclusive);
+    CHECK(placement.window.hide_on_fullscreen);
+    CHECK(placement.window.layer == core::BarLayer::Overlay);
+    CHECK(placement.window.height == 30);
+    CHECK(placement.window.namespace_name == "x");
+    CHECK(placement.window.classes == std::vector<std::string>{"bar", "main"});
+    CHECK(placement.window.margin == std::array<int, 4>{4, 0, 0, 8});
+}
+
+TEST_CASE("a placement with no key, output or window name is a TypeError", "[ui][bars]") {
+    CHECK_THROWS_AS(ui::placement_from_value(Value()), HostError);
+    CHECK_THROWS_AS(ui::placement_from_value(Value::object({{"key", Value("k")}})), HostError);
+    CHECK_THROWS_AS(
+        ui::placement_from_value(Value::object({{"key", Value("k")}, {"output", Value("o")}})),
+        HostError);
+    const auto minimal = ui::placement_from_value(
+        Value::object({{"key", Value("k")},
+                       {"output", Value("o")},
+                       {"window", Value::object({{"name", Value("n")}})}}));
+    CHECK(minimal.window.layer == core::BarLayer::Top);
+    CHECK(minimal.window.exclusive);
+    CHECK(minimal.window.namespace_name == "lunebar");
+}
+
+TEST_CASE("outputs are described by their fields, or just their connector when gone",
+          "[ui][bars]") {
+    const auto outputs = ui::describe_outputs();
+    REQUIRE_FALSE(outputs.items().empty());
+    const auto connector = std::string(*outputs.items()[0].get("connector").as_str());
+    CHECK_FALSE(connector.empty());
+    CHECK(ui::describe_output(connector).get("make").as_str().has_value());
+    const auto gone = ui::describe_output("NOPE-9");
+    CHECK(gone.get("connector").as_str() == "NOPE-9");
+    CHECK_FALSE(gone.get("make").as_str().has_value());
+    CHECK(ui::find_monitor("NOPE-9") == nullptr);
+}
+
+TEST_CASE("an output is labelled by its name when known", "[ui][bars]") {
+    const auto full = Value::object(
+        {{"connector", Value("DP-3")}, {"make", Value("Dell Inc.")}, {"model", Value("U2723QE")}});
+    CHECK(ui::output_label(full) == "DP-3 (Dell Inc. U2723QE)");
+    CHECK(ui::output_label(Value::object({{"connector", Value("HEADLESS-1")}})) == "HEADLESS-1");
+}
+
+TEST_CASE("a bar window is a layer surface anchored across its edge", "[ui][bars]") {
+    GdkMonitor* monitor = some_monitor();
+    auto placement = placement_on("any");
+    placement.window.bottom = true;
+    placement.window.namespace_name = "lunebar-test";
+    const ui::BarWindow bar(nullptr, placement, monitor);
+    GtkWindow* window = bar.window();
+    CHECK(gtk_layer_is_layer_window(window));
+    CHECK(std::string(gtk_layer_get_namespace(window)) == "lunebar-test");
+    CHECK(gtk_layer_get_anchor(window, GTK_LAYER_SHELL_EDGE_BOTTOM));
+    CHECK_FALSE(gtk_layer_get_anchor(window, GTK_LAYER_SHELL_EDGE_TOP));
+    CHECK(gtk_layer_get_anchor(window, GTK_LAYER_SHELL_EDGE_LEFT));
+    CHECK(gtk_layer_get_anchor(window, GTK_LAYER_SHELL_EDGE_RIGHT));
+    CHECK(gtk_layer_get_margin(window, GTK_LAYER_SHELL_EDGE_TOP) == 4);
+    CHECK(gtk_layer_get_margin(window, GTK_LAYER_SHELL_EDGE_LEFT) == 8);
+    CHECK(gtk_layer_get_layer(window) == GTK_LAYER_SHELL_LAYER_TOP);
+    CHECK(gtk_layer_auto_exclusive_zone_is_enabled(window));
+    CHECK(gtk_widget_has_css_class(GTK_WIDGET(window), "main"));
+    int width = 0;
+    int height = 0;
+    gtk_window_get_default_size(window, &width, &height);
+    CHECK(height == 30);
+    CHECK_FALSE(bar.shown());
+}
+
+TEST_CASE("a bar without a height or exclusivity asks for the least", "[ui][bars]") {
+    auto placement = placement_on("any");
+    placement.window.height = 0;
+    placement.window.exclusive = false;
+    const ui::BarWindow bar(nullptr, placement, some_monitor());
+    int width = 0;
+    int height = 0;
+    gtk_window_get_default_size(bar.window(), &width, &height);
+    CHECK(height == 1);
+    CHECK_FALSE(gtk_layer_auto_exclusive_zone_is_enabled(bar.window()));
+    CHECK(gtk_layer_get_exclusive_zone(bar.window()) == 0);
+}
+
+TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]") {
+    ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
+    bar.show(true);
+    CHECK(bar.shown());
+    bar.show(true);
+    bar.show(false);
+    CHECK_FALSE(bar.shown());
+    CHECK_FALSE(bar.has_content());
+
+    GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
+    bar.set_content(content);
+    CHECK(bar.has_content());
+    CHECK(gtk_window_get_child(bar.window()) == content);
+    g_object_unref(content);
+}
+
+TEST_CASE("discarding a bar window frees its content", "[ui][bars]") {
+    GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
+    GWeakRef weak;
+    g_weak_ref_init(&weak, content);
+    {
+        ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
+        bar.set_content(content);
+        g_object_unref(content);
+    }
+    gpointer left = g_weak_ref_get(&weak);
+    CHECK(left == nullptr);
+    if (left != nullptr) {
+        g_object_unref(left);
+    }
+    g_weak_ref_clear(&weak);
+}
