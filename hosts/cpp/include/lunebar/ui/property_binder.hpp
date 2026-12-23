@@ -1,0 +1,33 @@
+#pragma once
+
+#include "lunebar/contract/value.hpp"
+
+#include <glib-object.h>
+
+#include <cstdint>
+#include <functional>
+#include <string_view>
+
+typedef struct _GtkWidget GtkWidget;
+
+namespace lunebar::ui {
+
+/// Reads and writes GObject properties by name as plain values, for the JS layer's widget props:
+/// enums go by nick (`-` written `_`), every value is checked against the property's type and
+/// range, and a dotted name reaches into an object property (`adjustment.value` on a scale). A
+/// value that does not fit is a `HostError::invalid`, never a GLib critical.
+class PropertyBinder {
+public:
+    /// The widget JS holds under `id`; throws `HostError::invalid` when there is none.
+    using WidgetLookup = std::function<GtkWidget*(std::uint32_t id)>;
+
+    explicit PropertyBinder(WidgetLookup lookup) : lookup_(std::move(lookup)) {}
+
+    void set(GObject* object, std::string_view name, const contract::Value& value) const;
+    [[nodiscard]] contract::Value get(GObject* object, std::string_view name) const;
+
+private:
+    WidgetLookup lookup_;
+};
+
+} // namespace lunebar::ui
