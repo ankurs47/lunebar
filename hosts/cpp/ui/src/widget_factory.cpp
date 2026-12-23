@@ -2,6 +2,7 @@
 #include "lunebar/ui/widgets.hpp"
 
 #include <gtk/gtk.h>
+#include <gtkmm/widget.h>
 
 #include <array>
 #include <format>
@@ -43,6 +44,14 @@ constexpr std::array kPrimitives = std::to_array<Primitive>({
 });
 
 } // namespace
+
+Gtk::Widget& wrapped(GtkWidget* widget) {
+    auto* const wrapper = Glib::wrap(widget);
+    if (wrapper == nullptr) {
+        throw HostError::failed("gtkmm is not initialized");
+    }
+    return *wrapper;
+}
 
 GtkWidget* make_widget(std::string_view type) {
     // GTK aborts when asked for a widget before it starts (no display, as in `--test` on CI).

@@ -9,7 +9,15 @@
 
 typedef struct _GtkWidget GtkWidget;
 
+namespace Gtk {
+class Widget;
+}
+
 namespace lunebar::ui {
+
+/// The gtkmm wrapper of a widget. Throws `HostError::failed` when gtkmm was never initialized
+/// (`Glib::wrap` gives null then), so every caller reports that one cause the same way.
+[[nodiscard]] Gtk::Widget& wrapped(GtkWidget* widget);
 
 // The `ui` functions that take a widget find its gtkmm wrapper, so gtkmm has to be set up first:
 // `Gtk::Application`'s startup does it, and so does `Gtk::init_gtkmm_internals()` after

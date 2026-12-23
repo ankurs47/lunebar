@@ -3,6 +3,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/ui/property_binder.hpp"
+#include "lunebar/ui/widgets.hpp"
 
 #include <gtkmm/adjustment.h>
 #include <gtkmm/button.h>
@@ -50,14 +51,16 @@ struct Slot : std::enable_shared_from_this<Slot> {
 /// The widget as its gtkmm type, or a `HostError` that names what the event needs.
 template <typename T>
 T& require_kind(GtkWidget* widget, std::string_view what, std::string_view event) {
-    if (auto* const typed = dynamic_cast<T*>(Glib::wrap(widget))) {
+    if (auto* const typed = dynamic_cast<T*>(&wrapped(widget))) {
         return *typed;
     }
     throw HostError::invalid(std::format("{}: not a {}", event, what));
 }
 
-/// A reference to the GObject itself, not to its gtkmm wrapper: whoever owns the wrapper may
-/// delete it while a connection still needs the object.
+/// A reference to the GObject itself, not to its gtkmm wrapper: a wrapper that its owner deletes
+/// (an unmanaged one) must not leave this reference to unreference through a dangling pointer.
+/// The handlers read the widget through the wrapper `Glib::wrap` made, which lives as long as the
+/// object does, and go with it.
 std::shared_ptr<GObject> hold(gpointer object) {
     return {static_cast<GObject*>(g_object_ref(object)), g_object_unref};
 }
@@ -153,7 +156,9 @@ controller_connection(Gtk::Widget& widget, const Glib::RefPtr<Gtk::EventControll
             connection.disconnect();
         }
         if (gtk_event_controller_get_widget(controller->gobj()) == GTK_WIDGET(held.get())) {
-            Glib::wrap(GTK_WIDGET(held.get()))->remove_controller(controller);
+            // The C call: no wrapper is made for a widget that is going away.
+            gtk_widget_remove_controller(GTK_WIDGET(held.get()),
+                                         GTK_EVENT_CONTROLLER(controller->gobj()));
         }
     });
 }

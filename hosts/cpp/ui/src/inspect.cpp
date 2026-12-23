@@ -1,7 +1,5 @@
 #include "lunebar/ui/widgets.hpp"
 
-#include "wrapped.hpp"
-
 #include <gtkmm/grid.h>
 #include <gtkmm/label.h>
 

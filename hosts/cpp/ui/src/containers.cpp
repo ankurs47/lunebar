@@ -1,8 +1,6 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/widgets.hpp"
 
-#include "wrapped.hpp"
-
 #include <glibmm/binding.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>

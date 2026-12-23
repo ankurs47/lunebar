@@ -2,8 +2,6 @@
 #include "lunebar/ui/events.hpp"
 #include "lunebar/ui/widgets.hpp"
 
-#include "wrapped.hpp"
-
 #include <gtkmm/grid.h>
 #include <gtkmm/gridlayoutchild.h>
 #include <gtkmm/layoutmanager.h>

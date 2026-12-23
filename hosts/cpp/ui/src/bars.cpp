@@ -220,7 +220,7 @@ void BarWindow::show(bool wanted) {
 }
 
 void BarWindow::set_content(GtkWidget* widget) {
-    auto* const content = widget != nullptr ? Glib::wrap(widget) : nullptr;
+    auto* const content = widget != nullptr ? &wrapped(widget) : nullptr;
     if (content != nullptr && window_->get_child() == content) {
         return;
     }
