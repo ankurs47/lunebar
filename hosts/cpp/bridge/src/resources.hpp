@@ -55,13 +55,21 @@ private:
 /// A `socket`: freeing it closes the connection.
 class SocketResource final : public contract::Resource {
 public:
-    explicit SocketResource(std::unique_ptr<core::SocketConnection> connection) noexcept
-        : connection_(std::move(connection)) {}
+    /// `freed` is set when this goes, for the flow that reports to it: a report may free the
+    /// socket, and the ones after it are not for a handle that is gone.
+    SocketResource(std::unique_ptr<core::SocketConnection> connection,
+                   std::shared_ptr<bool> freed) noexcept
+        : connection_(std::move(connection)), freed_(std::move(freed)) {}
+    ~SocketResource() override { *freed_ = true; }
 
     [[nodiscard]] std::string_view kind() const noexcept override { return "streams"; }
 
+    /// Queues `text` for the peer.
+    void write(std::string_view text) { connection_->write(text); }
+
 private:
     std::unique_ptr<core::SocketConnection> connection_;
+    std::shared_ptr<bool> freed_;
 };
 
 /// A pending `timeout`: freeing it removes the timer.

@@ -73,6 +73,14 @@ constexpr contract::EmbeddedFile kFiles[] = {
                     "globalThis.sock = __host.socket('/run/x.sock', 1);\n"},
     {"t/socket_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                           "__host.free(__host.socket('/run/x.sock', 1));\n"},
+    {"t/socket_write.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
+                          "const sock = __host.socket('/run/x.sock', 1);\n"
+                          "__host.write(sock, 'one\\n'); __host.write(sock, 'two\\n');\n"},
+    {"t/socket_free_on_last_line.js", "globalThis.sock = __host.socket('/run/x.sock', 1);\n"
+                                      "__host.set_dispatch((id, kind) => {\n"
+                                      "  __host.record(kind);\n"
+                                      "  if (kind === 'lines') __host.free(sock);\n"
+                                      "});\n"},
     {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                          "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
     {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
@@ -497,6 +505,23 @@ TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {
                        });
     f.scheduler.run_until_idle();
     CHECK(f.counts().find("streams") == std::string::npos);
+}
+
+TEST_CASE("a socket can be written to", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/socket_write.js");
+    CHECK(f.sockets.written() == "one\ntwo\n");
+}
+
+TEST_CASE("freeing a socket from its last line ends the report", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/socket_free_on_last_line.js");
+    f.sockets.ready();
+    f.sockets.data("tail");
+    f.sockets.end();
+    CHECK(f.records == std::vector<std::string>{"ready", "lines"});
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().empty());
 }
 
 TEST_CASE("a socket that cannot connect fails once and is forgotten", "[io]") {

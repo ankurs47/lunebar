@@ -4,9 +4,13 @@
 
 #include "read_loop.hpp"
 
+#include <giomm/outputstream.h>
 #include <giomm/socketclient.h>
 #include <giomm/socketconnection.h>
 #include <giomm/unixsocketaddress.h>
+
+#include <deque>
+#include <string>
 
 namespace lunebar::platform {
 
@@ -18,8 +22,43 @@ struct Session : std::enable_shared_from_this<Session> {
     Glib::RefPtr<Gio::SocketConnection> connection;
     core::SocketCallbacks callbacks;
     core::ScopedTimer timeout;
+    /// Text waiting to be sent; the front is being written when `writing`.
+    std::deque<std::string> writes;
+    bool writing = false;
     bool timed_out = false;
     bool closed = false;
+
+    void write_next() {
+        if (writing || writes.empty() || closed || !connection) {
+            return;
+        }
+        writing = true;
+        const auto output = connection->get_output_stream();
+        const auto& text = writes.front();
+        output->write_all_async(
+            text.data(), text.size(),
+            [self = shared_from_this(), output](Glib::RefPtr<Gio::AsyncResult>& result) {
+                self->written(output, result);
+            },
+            cancellable);
+    }
+
+    void written(const Glib::RefPtr<Gio::OutputStream>& output,
+                 Glib::RefPtr<Gio::AsyncResult>& result) {
+        writing = false;
+        if (closed) {
+            return;
+        }
+        try {
+            gsize count = 0;
+            output->write_all_finish(result, count);
+        } catch (const Glib::Error&) {
+            writes.clear(); // the peer has gone: nothing more can be sent
+            return;
+        }
+        writes.pop_front();
+        write_next();
+    }
 
     void close() {
         closed = true;
@@ -44,11 +83,13 @@ struct Session : std::enable_shared_from_this<Session> {
             connection = client->connect_finish(result);
         } catch (const Glib::Error& error) {
             const std::string why = timed_out ? "connecting timed out" : error.what();
+            writes.clear();
             callbacks.on_ready(why);
             return;
         }
         callbacks.on_ready(std::nullopt);
         if (!closed) {
+            write_next();
             read();
         }
     }
@@ -69,6 +110,13 @@ public:
     ~Connection() override { session_->close(); }
     Connection(const Connection&) = delete;
     Connection& operator=(const Connection&) = delete;
+
+    void write(std::string_view text) override {
+        if (!session_->closed) {
+            session_->writes.emplace_back(text);
+            session_->write_next();
+        }
+    }
 
 private:
     std::shared_ptr<Session> session_;

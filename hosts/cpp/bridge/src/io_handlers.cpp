@@ -60,11 +60,13 @@ IoHandlers::spawn(std::vector<std::string> argv,
 }
 
 Value IoHandlers::write(std::uint32_t stream, std::string text) {
-    auto* process = bridge_.handles().get_as<ProcessStream>(stream);
-    if (process == nullptr) {
+    if (auto* process = bridge_.handles().get_as<ProcessStream>(stream)) {
+        process->write(text);
+    } else if (auto* socket = bridge_.handles().get_as<SocketResource>(stream)) {
+        socket->write(text);
+    } else {
         throw HostError::failed("the stream is closed");
     }
-    process->write(text);
     return {};
 }
 
@@ -110,6 +112,8 @@ namespace {
 struct SocketFlow {
     EventEmitter events;
     core::LineSplitter lines;
+    /// Set when JS frees the socket, possibly from inside an event this emits.
+    std::shared_ptr<bool> freed = std::make_shared<bool>(false);
 
     void ready(const std::optional<std::string>& error) {
         if (error) {
@@ -125,10 +129,13 @@ struct SocketFlow {
         }
     }
 
-    // Every line arrives before the end.
+    // Every line arrives before the end, unless JS frees the socket while it reads one.
     void end(std::optional<std::string> error) {
         if (auto last = lines.finish()) {
             events.emit("lines", Value(std::move(*last)));
+        }
+        if (*freed) {
+            return;
         }
         events.emit("ended", Value::object({
                                  {"error", error ? Value(std::move(*error)) : Value()},
@@ -147,7 +154,7 @@ std::unique_ptr<contract::Resource> IoHandlers::socket(std::string path, EventEm
         {.on_ready = [flow](std::optional<std::string> error) { flow->ready(error); },
          .on_data = [flow](std::string_view chunk) { flow->data(chunk); },
          .on_end = [flow](std::optional<std::string> error) { flow->end(std::move(error)); }});
-    return std::make_unique<SocketResource>(std::move(connection));
+    return std::make_unique<SocketResource>(std::move(connection), flow->freed);
 }
 
 std::unique_ptr<contract::Resource>

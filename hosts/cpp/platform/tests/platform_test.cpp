@@ -14,6 +14,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -755,6 +756,38 @@ TEST_CASE("a socket connects, reads what the peer sends, and ends when it closes
     ::close(peer);
     REQUIRE(loop.pump([&ended] { return ended.has_value(); }));
     CHECK_FALSE(ended->has_value());
+}
+
+TEST_CASE("a socket sends what is written, in order, even before it is connected",
+          "[platform][socket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioSocketConnector connector(sched);
+    Listener listener;
+
+    std::optional<std::optional<std::string>> ready;
+    const auto connection = connector.connect(
+        listener.path,
+        {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
+         .on_data = [](std::string_view) {},
+         .on_end = [](std::optional<std::string>) {}});
+    connection->write("ping\n"); // waits for the connection
+    REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
+    connection->write("pong\n");
+
+    const int peer = ::accept(listener.fd, nullptr, nullptr);
+    REQUIRE(peer >= 0);
+    std::string got;
+    REQUIRE(loop.pump([&] {
+        std::array<char, 64> buffer{};
+        const auto count = ::recv(peer, buffer.data(), buffer.size(), MSG_DONTWAIT);
+        if (count > 0) {
+            got.append(buffer.data(), static_cast<std::size_t>(count));
+        }
+        return got.size() >= 10;
+    }));
+    CHECK(got == "ping\npong\n");
+    ::close(peer);
 }
 
 TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform][socket]") {

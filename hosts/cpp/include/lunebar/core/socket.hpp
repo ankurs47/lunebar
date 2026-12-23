@@ -22,6 +22,10 @@ struct SocketCallbacks {
 class SocketConnection {
 public:
     virtual ~SocketConnection() = default;
+
+    /// Queues `text` to send, in order. Text written before the connection is made waits for it;
+    /// text that cannot be sent (the peer has gone, or the connection failed) is dropped.
+    virtual void write(std::string_view text) = 0;
 };
 
 /// Connects to Unix sockets (implemented on GIO, and by test fakes).
