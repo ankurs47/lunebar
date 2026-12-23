@@ -72,8 +72,8 @@ bool glyph_covered(const Glib::RefPtr<Pango::Context>& context, std::uint32_t co
     bool has = false;
     if (const auto font = context->load_font(description);
         font && codepoint <= static_cast<std::uint32_t>(G_MAXINT)) {
-        // The context's language: pangomm has no binding for `pango_language_get_default()`,
-        // which a widget's context returns anyway.
+        // The context's language, which Pango starts at its default one; pangomm has no binding
+        // for `pango_language_get_default()` itself.
         has = font->get_coverage(context->get_language())->get(static_cast<int>(codepoint)) !=
               Pango::Coverage::Level::NONE;
     }
