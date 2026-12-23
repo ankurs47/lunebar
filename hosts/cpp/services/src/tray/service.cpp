@@ -137,6 +137,12 @@ core::Task<Value> activated(std::shared_ptr<Backend> backend, std::string item) 
     }
 }
 
+// gcc 15 reports the coroutine's own handle as maybe uninitialized where the awaited task is
+// resumed, and then fails with an internal compiler error on the warning; it is set first.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
 core::Task<Value> menu_of(std::shared_ptr<Backend> backend, std::string item, int parent) {
     try {
         ValueArray entries;
@@ -151,6 +157,9 @@ core::Task<Value> menu_of(std::shared_ptr<Backend> backend, std::string item, in
         throw action_failed("tray", "menu", error.what());
     }
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 } // namespace
 
