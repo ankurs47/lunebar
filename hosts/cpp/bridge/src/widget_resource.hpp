@@ -13,32 +13,17 @@ namespace lunebar::bridge {
 /// of its parent (or destroys a window), so it leaves with its owner.
 class WidgetResource final : public contract::Resource {
 public:
-    /// Takes over the caller's reference; the wrapper is a managed one, so it is deleted with the
-    /// widget and the `RefPtr` only counts the reference.
-    explicit WidgetResource(GtkWidget* widget) : widget_(adopt(widget)) {}
-    ~WidgetResource() override { ui::release(widget_->gobj()); }
+    explicit WidgetResource(Glib::RefPtr<Gtk::Widget> widget) noexcept
+        : widget_(std::move(widget)) {}
+    ~WidgetResource() override { ui::release(*widget_); }
 
     WidgetResource(const WidgetResource&) = delete;
     WidgetResource& operator=(const WidgetResource&) = delete;
 
     [[nodiscard]] std::string_view kind() const noexcept override { return "widgets"; }
-    [[nodiscard]] GtkWidget* widget() const noexcept { return widget_->gobj(); }
-    [[nodiscard]] Gtk::Widget& wrapper() const noexcept { return *widget_; }
+    [[nodiscard]] Gtk::Widget& widget() const noexcept { return *widget_; }
 
 private:
-    // The caller's reference is released when there is no wrapper to hold it (gtkmm not set up),
-    // as the constructor never completes.
-    static Glib::RefPtr<Gtk::Widget> adopt(GtkWidget* widget) {
-        try {
-            return Glib::make_refptr_for_instance(&ui::wrapped(widget));
-        } catch (...) {
-            if (widget != nullptr) {
-                g_object_unref(widget);
-            }
-            throw;
-        }
-    }
-
     Glib::RefPtr<Gtk::Widget> widget_;
 };
 

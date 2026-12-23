@@ -45,14 +45,22 @@ constexpr std::array kPrimitives = std::to_array<Primitive>({
 
 } // namespace
 
-GtkWidget* make_widget(std::string_view type) {
+Glib::RefPtr<Gtk::Widget> make_widget(std::string_view type) {
     // GTK aborts when asked for a widget before it starts (no display, as in `--test` on CI).
     if (gtk_is_initialized() == 0) {
         throw HostError::failed("no display: GTK hasn't started");
     }
     for (const auto& [name, make] : kPrimitives) {
         if (name == type) {
-            return g_object_ref_sink(make());
+            // The wrapper is the managed one `Glib::wrap` makes: it goes with the object, and the
+            // reference sunk here is the one the RefPtr counts.
+            GtkWidget* const made = g_object_ref_sink(make());
+            auto* const wrapper = Glib::wrap(made);
+            if (wrapper == nullptr) {
+                g_object_unref(made);
+                throw HostError::failed("gtkmm is not initialized");
+            }
+            return Glib::make_refptr_for_instance(wrapper);
         }
     }
     throw HostError::invalid(std::format("no widget type '{}'", type));

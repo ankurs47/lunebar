@@ -219,18 +219,17 @@ void BarWindow::show(bool wanted) {
     }
 }
 
-void BarWindow::set_content(GtkWidget* widget) {
-    auto* const content = widget != nullptr ? &wrapped(widget) : nullptr;
+void BarWindow::set_content(Gtk::Widget* content) {
     if (content != nullptr && window_->get_child() == content) {
         return;
     }
-    if (widget != nullptr) {
-        unparent(widget);
+    if (content != nullptr) {
+        unparent(*content);
         window_->set_child(*content);
     } else {
         window_->unset_child();
     }
-    has_content_ = widget != nullptr;
+    has_content_ = content != nullptr;
 }
 
 } // namespace lunebar::ui

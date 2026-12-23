@@ -42,7 +42,7 @@ void attach(Gtk::Grid& grid, Gtk::Widget& child, const Args& args) {
     const auto row = cell(args, 2);
     const auto width = std::max(cell(args, 3), 1);
     if (child.get_parent() != &grid) {
-        unparent(child.gobj());
+        unparent(child);
         grid.attach(child, column, row, width, 1);
         return;
     }
@@ -77,7 +77,7 @@ void invoke_method(GtkWidget* c_widget, std::string_view method, std::span<const
         auto& child = wrapped(child_of(args.u32(0)));
         // Every argument first: a bad name must not leave the child detached.
         const auto name = name_arg(args, 1);
-        unparent(child.gobj());
+        unparent(child);
         stack->add(child, name);
     } else {
         throw HostError::invalid(

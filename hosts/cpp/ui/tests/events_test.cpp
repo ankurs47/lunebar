@@ -20,14 +20,10 @@ namespace {
 
 using Owned = Glib::RefPtr<Gtk::Widget>;
 
-// A widget as JS gets one: made by `make_widget`, whose one reference is already sunk, held on the
-// wrapper `Glib::wrap` makes, which goes with the object.
-Owned adopt(GtkWidget* made) {
-    return Glib::make_refptr_for_instance(&ui::wrapped(made));
-}
-
+// A widget as JS gets one, from `make_widget`: one reference, on the wrapper that goes with the
+// object.
 Owned made_button() {
-    return adopt(ui::make_widget("button"));
+    return ui::make_widget("button");
 }
 
 // gtkmm has no `emit` on a signal proxy.
@@ -112,12 +108,13 @@ TEST_CASE("a controller that outlives its connection has no handler left", "[ui]
 TEST_CASE("text and names with a NUL are refused before GTK reads them to the NUL",
           "[ui][events]") {
     // Not a primitive of `make_widget`, so a C constructor, sunk as `make_widget` does.
-    const auto entry = adopt(GTK_WIDGET(g_object_ref_sink(gtk_entry_new())));
+    const Owned entry = Glib::make_refptr_for_instance(
+        &ui::wrapped(GTK_WIDGET(g_object_ref_sink(gtk_entry_new()))));
     const std::string with_nul("a\0b", 3);
     CHECK_THROWS_AS(ui::emit_event(entry->gobj(), "input", Value(with_nul)), contract::HostError);
     CHECK(dynamic_cast<Gtk::Entry&>(*entry).get_text().empty());
 
-    const auto bar = adopt(ui::make_widget("level_bar"));
+    const auto bar = ui::make_widget("level_bar");
     const std::vector<Value> values{Value(with_nul), Value(0.5)};
     CHECK_THROWS_AS(
         ui::invoke_method(bar->gobj(), "add_offset_value", values,

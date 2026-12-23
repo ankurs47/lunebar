@@ -46,7 +46,7 @@ core::Placement placement_on(const std::string& output) {
 }
 
 // A label as JS builds one, with the one reference the caller owns.
-GtkWidget* owned_label() {
+Glib::RefPtr<Gtk::Widget> owned_label() {
     return ui::make_widget("label");
 }
 
@@ -157,18 +157,15 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
     CHECK_FALSE(bar.shown());
     CHECK_FALSE(bar.has_content());
 
-    GtkWidget* content = owned_label();
-    bar.set_content(content);
+    const auto content = owned_label();
+    bar.set_content(content.get());
     CHECK(bar.has_content());
-    REQUIRE(bar.window().get_child() != nullptr);
-    CHECK(bar.window().get_child()->gobj() == content);
-    bar.set_content(content); // the same widget again: nothing to do, and nothing lost
-    REQUIRE(bar.window().get_child() != nullptr);
-    CHECK(bar.window().get_child()->gobj() == content);
+    CHECK(bar.window().get_child() == content.get());
+    bar.set_content(content.get()); // the same widget again: nothing to do, and nothing lost
+    CHECK(bar.window().get_child() == content.get());
     bar.set_content(nullptr);
     CHECK_FALSE(bar.has_content());
     CHECK(bar.window().get_child() == nullptr);
-    g_object_unref(content);
 }
 
 TEST_CASE("a bar window outlives GTK destroying it, and is freed with the bar", "[ui][bars]") {
@@ -184,12 +181,12 @@ TEST_CASE("a bar window outlives GTK destroying it, and is freed with the bar", 
 }
 
 TEST_CASE("discarding a bar window frees its content", "[ui][bars]") {
-    GtkWidget* content = owned_label();
-    const WeakRef weak(content);
+    auto content = owned_label();
+    const WeakRef weak(content->gobj());
     {
         ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
-        bar.set_content(content);
-        g_object_unref(content);
+        bar.set_content(content.get());
+        content.reset(); // the window's reference is the one left
     }
     CHECK(weak.expired());
 }

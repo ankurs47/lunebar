@@ -212,14 +212,14 @@ struct Fixture {
     [[nodiscard]] int picture_width() const {
         const auto* widget = bridge->handles().get_as<bridge::WidgetResource>(picture);
         REQUIRE(widget != nullptr);
-        const auto paintable = dynamic_cast<Gtk::Picture&>(widget->wrapper()).get_paintable();
+        const auto paintable = dynamic_cast<Gtk::Picture&>(widget->widget()).get_paintable();
         return paintable == nullptr ? 0 : paintable->get_intrinsic_width();
     }
 
     [[nodiscard]] Gtk::Image& kept_image() const {
         const auto* widget = bridge->handles().get_as<bridge::WidgetResource>(image);
         REQUIRE(widget != nullptr);
-        return dynamic_cast<Gtk::Image&>(widget->wrapper());
+        return dynamic_cast<Gtk::Image&>(widget->widget());
     }
 
     /// The icon name the kept image shows: empty when it shows no named icon.

@@ -42,20 +42,19 @@ Value children_of(Gtk::Widget& widget, const WidgetId& id_of) {
     ValueArray children;
     for (auto* child = widget.get_first_child(); child != nullptr;
          child = child->get_next_sibling()) {
-        children.push_back(inspect(child->gobj(), id_of));
+        children.push_back(inspect(*child, id_of));
     }
     return Value::array(std::move(children));
 }
 
 } // namespace
 
-Value inspect(GtkWidget* c_widget, const WidgetId& id_of) {
-    auto& widget = wrapped(c_widget);
+Value inspect(Gtk::Widget& widget, const WidgetId& id_of) {
     const auto* const label = dynamic_cast<Gtk::Label*>(&widget);
-    const auto id = id_of(c_widget);
+    const auto id = id_of(widget);
     return Value::object({
         {"id", id ? Value(*id) : Value()},
-        {"type", std::string(G_OBJECT_TYPE_NAME(c_widget))},
+        {"type", std::string(G_OBJECT_TYPE_NAME(widget.gobj()))},
         {"sensitive", widget.is_sensitive()},
         {"classes", css_classes(widget)},
         {"visible", widget.get_visible()},

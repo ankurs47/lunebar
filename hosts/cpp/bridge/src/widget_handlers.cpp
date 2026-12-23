@@ -14,25 +14,20 @@ using contract::HostError;
 using contract::Value;
 
 WidgetHandlers::WidgetHandlers(Bridge& bridge)
-    : bridge_(bridge), properties_([this](std::uint32_t id) { return require(id); }),
+    : bridge_(bridge), properties_([this](std::uint32_t id) { return require(id).gobj(); }),
       pictures_(bridge) {
 }
 
-GtkWidget* WidgetHandlers::find(std::uint32_t id) const {
+Gtk::Widget* WidgetHandlers::find(std::uint32_t id) const {
     const auto* resource = bridge_.handles().get_as<WidgetResource>(id);
-    return resource != nullptr ? resource->widget() : nullptr;
+    return resource != nullptr ? &resource->widget() : nullptr;
 }
 
-Gtk::Widget& WidgetHandlers::require_wrapper(std::uint32_t id) const {
-    const auto* const resource = bridge_.handles().get_as<WidgetResource>(id);
-    if (resource == nullptr) {
-        throw HostError::invalid(std::format("no widget {}", id));
+Gtk::Widget& WidgetHandlers::require(std::uint32_t id) const {
+    if (auto* const widget = find(id)) {
+        return *widget;
     }
-    return resource->wrapper();
-}
-
-GtkWidget* WidgetHandlers::require(std::uint32_t id) const {
-    return require_wrapper(id).gobj();
+    throw HostError::invalid(std::format("no widget {}", id));
 }
 
 Value WidgetHandlers::widget(std::string type) {
@@ -41,7 +36,7 @@ Value WidgetHandlers::widget(std::string type) {
 }
 
 Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
-    auto& target = require_wrapper(widget);
+    auto& target = require(widget);
     // Decoding an image waits for the pool, never the main thread.
     if (auto* const picture = dynamic_cast<Gtk::Picture*>(&target);
         picture != nullptr && property == "file") {
@@ -54,12 +49,12 @@ Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Valu
 
 Value WidgetHandlers::get(std::uint32_t widget, std::string property) {
     auto* const found = find(widget);
-    return found != nullptr ? properties_.get(G_OBJECT(found), property) : Value();
+    return found != nullptr ? properties_.get(G_OBJECT(found->gobj()), property) : Value();
 }
 
 Value WidgetHandlers::classes(std::uint32_t widget, std::vector<std::string> add,
                               std::vector<std::string> remove) {
-    auto& target = require_wrapper(widget);
+    auto& target = require(widget);
     for (const auto& name : add) {
         target.add_css_class(name);
     }
@@ -79,34 +74,35 @@ Value WidgetHandlers::place(std::uint32_t parent, std::uint32_t child, std::uint
     if (after != 0 && after_widget == nullptr) {
         throw contract::HostError::invalid("place: `after` was freed");
     }
-    ui::place(parent_widget, child_widget, after_widget);
+    ui::place(*parent_widget, *child_widget, after_widget);
     return {};
 }
 
 Value WidgetHandlers::remove(std::uint32_t /*parent*/, std::uint32_t child) {
     if (auto* const widget = find(child)) {
-        ui::unparent(widget);
+        ui::unparent(*widget);
     }
     return {};
 }
 
 Value WidgetHandlers::inspect(std::uint32_t widget) {
     const auto& handles = bridge_.handles();
-    return ui::inspect(require(widget), [&handles](GtkWidget* candidate) {
-        return handles.find<WidgetResource>(
-            [candidate](const WidgetResource& resource) { return resource.widget() == candidate; });
+    return ui::inspect(require(widget), [&handles](Gtk::Widget& candidate) {
+        return handles.find<WidgetResource>([&candidate](const WidgetResource& resource) {
+            return &resource.widget() == &candidate;
+        });
     });
 }
 
 Value WidgetHandlers::invoke(std::uint32_t widget, std::string method,
                              std::span<const Value> args) {
-    ui::invoke_method(require(widget), method, args,
-                      [this](std::uint32_t id) { return require(id); });
+    ui::invoke_method(require(widget).gobj(), method, args,
+                      [this](std::uint32_t id) { return require(id).gobj(); });
     return {};
 }
 
 Value WidgetHandlers::emit(std::uint32_t widget, std::string event, const Value& value) {
-    ui::emit_event(require(widget), event, value);
+    ui::emit_event(require(widget).gobj(), event, value);
     return {};
 }
 
@@ -115,8 +111,9 @@ WidgetHandlers::connect(std::uint32_t widget, std::string event,
                         contract::bindings::EventEmitter events) {
     // The sink is copied into GTK callbacks, which the emitter (move-only) cannot be.
     auto shared = std::make_shared<contract::bindings::EventEmitter>(std::move(events));
-    auto connection = ui::connect_event(
-        require(widget), event, [shared](Value value) { shared->emit("event", std::move(value)); });
+    auto connection = ui::connect_event(require(widget).gobj(), event, [shared](Value value) {
+        shared->emit("event", std::move(value));
+    });
     return std::make_unique<ConnectionResource>(std::move(connection));
 }
 

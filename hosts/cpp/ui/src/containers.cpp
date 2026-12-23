@@ -165,10 +165,7 @@ void detach(Gtk::Widget& child) {
 
 } // namespace
 
-void place(GtkWidget* c_parent, GtkWidget* c_child, GtkWidget* c_after) {
-    auto& parent = wrapped(c_parent);
-    auto& child = wrapped(c_child);
-    auto* const after = c_after != nullptr ? &wrapped(c_after) : nullptr;
+void place(Gtk::Widget& parent, Gtk::Widget& child, Gtk::Widget* after) {
     // Checked before `child` moves: GTK would only log a critical, and by then the child is gone.
     if (after != nullptr && !is_slot_in(parent, *after)) {
         throw HostError::invalid("place: `after` is not a child of the container");
@@ -192,16 +189,15 @@ void place(GtkWidget* c_parent, GtkWidget* c_child, GtkWidget* c_after) {
         }
     } else {
         throw HostError::invalid(
-            std::format("children don't go in a {}", G_OBJECT_TYPE_NAME(c_parent)));
+            std::format("children don't go in a {}", G_OBJECT_TYPE_NAME(parent.gobj())));
     }
 }
 
-void unparent(GtkWidget* child) {
-    detach(wrapped(child));
+void unparent(Gtk::Widget& child) {
+    detach(child);
 }
 
-void release(GtkWidget* c_widget) {
-    auto& widget = wrapped(c_widget);
+void release(Gtk::Widget& widget) {
     if (auto* const window = dynamic_cast<Gtk::Window*>(&widget)) {
         window->destroy();
     } else {

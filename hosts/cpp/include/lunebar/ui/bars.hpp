@@ -11,8 +11,6 @@
 #include <string>
 #include <string_view>
 
-typedef struct _GtkWidget GtkWidget;
-
 namespace lunebar::ui {
 
 /// A placement from what the JS layer's `BarProvider` sent: `{ key, output, window: { name,
@@ -55,8 +53,8 @@ public:
 
     /// Maps or unmaps the window; unmapped, its layer surface and exclusive zone go.
     void show(bool wanted);
-    /// Takes `widget` out of whatever holds it and makes it the window's content.
-    void set_content(GtkWidget* widget);
+    /// Takes `content` out of whatever holds it and makes it the window's content; null empties it.
+    void set_content(Gtk::Widget* content);
 
 private:
     // Not managed: GTK's toplevel list holds a reference too, and a close the compositor asks for
