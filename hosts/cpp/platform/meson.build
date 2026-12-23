@@ -18,6 +18,7 @@ platform_sources = files(
     'src/libsecret_keyring.cpp',
     'src/posix_secret_files.cpp',
     'src/log_sink.cpp',
+    'src/png.cpp',
     'src/pulse/connection.cpp',
     'src/pulse/convert.cpp',
     'src/soup_http_client.cpp',
@@ -41,6 +42,9 @@ secret_dep = dependency('libsecret-1', include_type: 'system')
 # svc.audio: libpulse on GLib's main loop. PipeWire's pulse server speaks it too.
 pulse_dep = dependency('libpulse', include_type: 'system')
 pulse_glib_dep = dependency('libpulse-mainloop-glib', include_type: 'system')
+
+# The tray writes the pixmaps apps send as PNG files.
+zlib_dep = dependency('zlib', include_type: 'system')
 
 # Protocols GTK doesn't bind, on GDK's own Wayland connection.
 wayland_dep = dependency('wayland-client', include_type: 'system')
@@ -101,6 +105,7 @@ platform_deps = [
     wayland_dep,
     protocols_dep,
     json_dep,
+    zlib_dep,
 ]
 
 platform_lib = static_library(

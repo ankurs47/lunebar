@@ -20,4 +20,5 @@ libpulse-dev
 libsecret-1-dev
 libwayland-dev
 libwayland-bin
+zlib1g-dev
 libgtk4-layer-shell-dev
