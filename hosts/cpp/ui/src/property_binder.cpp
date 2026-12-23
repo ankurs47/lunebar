@@ -9,6 +9,7 @@
 #include <format>
 #include <memory>
 #include <ranges>
+#include <span>
 
 namespace lunebar::ui {
 
@@ -86,9 +87,9 @@ LocatedProperty locate_property(GObject* object, std::string_view name) {
 
 std::string enum_choices(GEnumClass* klass) {
     std::string out = "one of ";
-    for (guint i = 0; i < klass->n_values; ++i) {
+    for (const auto [i, value] : std::views::enumerate(std::span(klass->values, klass->n_values))) {
         out += std::format("{}'{}'", i == 0 ? "" : ", ", [&] {
-            std::string nick = klass->values[i].value_nick;
+            std::string nick = value.value_nick;
             std::ranges::replace(nick, '-', '_');
             return nick;
         }());

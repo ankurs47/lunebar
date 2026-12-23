@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <format>
+#include <ranges>
 
 namespace lunebar::ui {
 
@@ -105,8 +106,8 @@ void anchor_to_edges(Gtk::Window& window, const core::WindowOptions& options) {
     gtk_layer_set_anchor(c_window, GTK_LAYER_SHELL_EDGE_RIGHT, true);
     constexpr std::array edges{GTK_LAYER_SHELL_EDGE_TOP, GTK_LAYER_SHELL_EDGE_RIGHT,
                                GTK_LAYER_SHELL_EDGE_BOTTOM, GTK_LAYER_SHELL_EDGE_LEFT};
-    for (std::size_t i = 0; i < edges.size(); ++i) {
-        gtk_layer_set_margin(c_window, edges[i], options.margin[i]);
+    for (const auto [edge, margin] : std::views::zip(edges, options.margin)) {
+        gtk_layer_set_margin(c_window, edge, margin);
     }
 }
 

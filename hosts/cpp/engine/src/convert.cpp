@@ -5,6 +5,7 @@
 
 #include <format>
 #include <optional>
+#include <ranges>
 #include <string>
 
 namespace lunebar::engine {
@@ -158,10 +159,10 @@ JsRef checked(JSContext* ctx, JSValue made) {
 
 JsRef array_to_js(JSContext* ctx, const ValueArray& items) {
     auto array = checked(ctx, JS_NewArray(ctx));
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        auto item = to_js(ctx, items[i]);
-        if (JS_SetPropertyUint32(ctx, array.get(), static_cast<std::uint32_t>(i), item.release()) <
-            0) {
+    for (const auto [index, value] : std::views::enumerate(items)) {
+        auto item = to_js(ctx, value);
+        if (JS_SetPropertyUint32(ctx, array.get(), static_cast<std::uint32_t>(index),
+                                 item.release()) < 0) {
             discard_exception(ctx);
             throw core::Error::failed("the JS engine could not build an array");
         }

@@ -7,6 +7,7 @@
 
 #include <format>
 #include <memory>
+#include <span>
 
 namespace lunebar::engine {
 
@@ -24,8 +25,8 @@ std::vector<contract::Value> arguments_of(JSContext* ctx, const HostBinding& bin
                                           JSValueConst* argv) {
     std::vector<contract::Value> values;
     try {
-        for (int i = 0; i < argc; ++i) {
-            values.push_back(from_js(ctx, argv[i]));
+        for (const JSValueConst argument : std::span(argv, static_cast<std::size_t>(argc))) {
+            values.push_back(from_js(ctx, argument));
         }
     } catch (const core::Error& error) {
         throw HostError::invalid(std::format("{}: {}", binding.name, error.what()));
