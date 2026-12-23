@@ -55,6 +55,8 @@ private:
     State state_;
     Frames frames_;
     bool subscribed_ = false;
+    /// The stream's bytes weren't Sway's messages: nothing more is read from it.
+    bool broken_ = false;
     std::unique_ptr<core::SocketConnection> events_;
     Refetcher<Snapshot> refetcher_;
 };

@@ -211,3 +211,12 @@ TEST_CASE("caps are sways", "[sway]") {
     CHECK_FALSE(caps.has(Cap::PopupKeys));
     CHECK_FALSE(caps.has(Cap::EntryKeys));
 }
+
+TEST_CASE("bytes that aren't Sway's end the stream, once", "[sway]") {
+    Started started;
+    started.start();
+    started.sockets.event_bytes("not an i3 message at all");
+    // What came after the bad bytes isn't read as messages either.
+    started.sockets.event(kModeEvent, R"({"change":"resize"})");
+    CHECK_FALSE(started.items.lists().mode);
+}

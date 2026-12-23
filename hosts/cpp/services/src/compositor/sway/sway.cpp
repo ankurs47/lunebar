@@ -91,9 +91,14 @@ core::Task<void> Live::listen(std::stop_token stop) {
 }
 
 void Live::read(std::string_view chunk, const core::Completion<void>& subscription) {
+    if (broken_) {
+        return;
+    }
     auto messages = frames_.push(chunk);
     if (!messages) {
-        core::log_warn(kTarget, "sway: {}", messages.error());
+        // The bytes can't be framed again: the stream is over, as if Sway had closed it.
+        broken_ = true;
+        core::log_warn(kTarget, "sway event stream ended: {}", messages.error());
         subscription.set_error(core::Error::failed(messages.error()));
         return;
     }
