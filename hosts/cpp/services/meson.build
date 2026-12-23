@@ -1,4 +1,7 @@
 services_sources = files(
+    'src/battery/convert.cpp',
+    'src/battery/service.cpp',
+    'src/battery/upower.cpp',
     'src/caps.cpp',
     'src/feeds.cpp',
     'src/options.cpp',
@@ -24,12 +27,12 @@ services_lib = static_library(
     'lunebar_services',
     services_sources,
     include_directories: lunebar_inc,
-    dependencies: [core_dep, contract_dep],
+    dependencies: [core_dep, contract_dep, platform_dep],
     cpp_args: lunebar_cpp_args,
 )
 
 services_dep = declare_dependency(
     include_directories: lunebar_inc,
     link_with: services_lib,
-    dependencies: [core_dep, contract_dep],
+    dependencies: [core_dep, contract_dep, platform_dep],
 )

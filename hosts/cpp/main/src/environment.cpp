@@ -3,6 +3,7 @@
 #include "lunebar/builtins/builtins.hpp"
 #include "lunebar/core/text.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/services/battery/service.hpp"
 #include "lunebar/services/sensors/service.hpp"
 #include "lunebar/services/system/service.hpp"
 
@@ -69,6 +70,7 @@ Environment::Environment(const Settings& settings)
     if (settings.keyring) {
         keyring_.emplace(scheduler_);
     }
+    services_.add(services::battery::spec(scheduler_));
     services_.add(services::sensors::spec(scheduler_, pool_));
     services_.add(services::system::spec(scheduler_, pool_));
 }

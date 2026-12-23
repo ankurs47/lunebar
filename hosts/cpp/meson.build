@@ -189,9 +189,11 @@ if get_option('tests')
 
     main_test_exe = executable(
         'main_test',
+        'main/src/battery_fake.cpp',
         'main/src/sensors_fake.cpp',
         'main/src/service_fakes.cpp',
         'main/src/system_fake.cpp',
+        'main/tests/battery_fake_test.cpp',
         'main/tests/sensors_fake_test.cpp',
         'main/tests/service_fakes_test.cpp',
         'main/tests/system_fake_test.cpp',
@@ -203,6 +205,9 @@ if get_option('tests')
 
     services_test_exe = executable(
         'services_test',
+        'services/tests/battery_convert_test.cpp',
+        'services/tests/battery_service_test.cpp',
+        'services/tests/battery_upower_test.cpp',
         'services/tests/caps_test.cpp',
         'services/tests/feeds_test.cpp',
         'services/tests/published_test.cpp',
@@ -213,7 +218,7 @@ if get_option('tests')
         'services/tests/system_reading_test.cpp',
         'services/tests/system_service_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [services_dep, testing_dep, catch2_dep],
+        dependencies: [services_dep, fakes_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     test('services_tests', services_test_exe)
@@ -398,8 +403,8 @@ if get_option('tests')
             meson.current_source_dir() / 'bridge/src',
         ],
     )
-    # `services` is what the built-in services share, over `core` and `contract` only; a service
-    # that talks to the system adds `platform` when it arrives.
+    # `services` is what the built-in services share, over `core` and `contract`; one that talks to
+    # D-Bus or Wayland uses `platform` too, and so GLib's types in its own interfaces.
     test(
         'services_layer_check',
         python3,
@@ -408,7 +413,10 @@ if get_option('tests')
             layer_check,
             '--allow', 'lunebar/core/',
             '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/platform/',
             '--allow', 'lunebar/services/',
+            '--allow-system', 'glibmm',
+            '--allow-system', 'giomm',
             # What `system` reads: the mounts' sizes and the machine's tick and page.
             '--allow-system', 'sys/statvfs.h',
             '--allow-system', 'unistd.h',
