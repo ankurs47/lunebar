@@ -187,6 +187,36 @@ TEST_CASE("a name watch reports the owner, then none, and stops when dropped", "
     CHECK(seen.size() == reports); // nothing after the drop
 }
 
+TEST_CASE("a namespace watch lists the names there are and follows them", "[platform][dbus]") {
+    World w;
+    const auto service_connection = w.bus->connect();
+    fakes::FakeService service(service_connection);
+    service.own_name(true);
+    std::vector<std::string> seen;
+    bool listed = false;
+    std::optional<NamespaceWatch> watch;
+    watch.emplace(
+        w.scheduler, w.bus->connect(), "org.lunebar",
+        [&seen](std::string_view name, bool had_owner, bool has_owner) {
+            seen.push_back(std::format("{} {} {}", name, had_owner, has_owner));
+        },
+        [&listed] { listed = true; });
+    REQUIRE(w.loop.pump([&] { return listed; }));
+    CHECK(seen == std::vector<std::string>{std::format("{} false true", kName)});
+
+    service.own_name(false);
+    REQUIRE(w.loop.pump([&] { return seen.size() == 2; }));
+    CHECK(seen[1] == std::format("{} true false", kName));
+    service.own_name(true);
+    REQUIRE(w.loop.pump([&] { return seen.size() == 3; }));
+    CHECK(seen[2] == std::format("{} false true", kName));
+
+    watch.reset();
+    service.own_name(false);
+    w.loop.pump_for(50ms);
+    CHECK(seen.size() == 3); // nothing after the drop
+}
+
 namespace {
 
 /// A bus nobody listens at.
