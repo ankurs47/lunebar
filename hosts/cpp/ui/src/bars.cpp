@@ -89,6 +89,49 @@ Value fields_of(GdkMonitor* monitor) {
                           {"description", Value(text(gdk_monitor_get_description(monitor)))}});
 }
 
+void place_on_layer(GtkWindow* window, const core::WindowOptions& options, GdkMonitor* monitor) {
+    gtk_layer_init_for_window(window);
+    gtk_layer_set_namespace(window, options.namespace_name.c_str());
+    gtk_layer_set_monitor(window, monitor);
+    gtk_layer_set_layer(window, shell_layer(options.layer));
+    gtk_layer_set_keyboard_mode(window, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
+    // Report a closed surface instead of letting gtk-layer-shell remap it on another output.
+    gtk_layer_set_respect_close(window, true);
+}
+
+void anchor_to_edges(GtkWindow* window, const core::WindowOptions& options) {
+    gtk_layer_set_anchor(
+        window, options.bottom ? GTK_LAYER_SHELL_EDGE_BOTTOM : GTK_LAYER_SHELL_EDGE_TOP, true);
+    gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_LEFT, true);
+    gtk_layer_set_anchor(window, GTK_LAYER_SHELL_EDGE_RIGHT, true);
+    constexpr std::array edges{GTK_LAYER_SHELL_EDGE_TOP, GTK_LAYER_SHELL_EDGE_RIGHT,
+                               GTK_LAYER_SHELL_EDGE_BOTTOM, GTK_LAYER_SHELL_EDGE_LEFT};
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        gtk_layer_set_margin(window, edges[i], options.margin[i]);
+    }
+}
+
+// The zone covers both vertical margins: the compositor adds the anchored edge's,
+// gtk-layer-shell's automatic zone the far edge's.
+void reserve_space(GtkWindow* window, const core::WindowOptions& options) {
+    if (options.exclusive) {
+        gtk_layer_auto_exclusive_zone_enable(window);
+    } else {
+        gtk_layer_set_exclusive_zone(window, 0);
+    }
+}
+
+void size_and_classes(GtkWindow* window, const core::WindowOptions& options) {
+    // Without a height, 1 rather than GTK's 200 px default, so the window takes its content's
+    // minimum height: whatever CSS gives it.
+    gtk_window_set_default_size(window, -1, options.height > 0 ? options.height : 1);
+    // Added to the classes GTK gives a window, not assigned over them: replacing them left a bar
+    // unmapped after its output was replugged on Sway.
+    for (const auto& css_class : options.classes) {
+        gtk_widget_add_css_class(GTK_WIDGET(window), css_class.c_str());
+    }
+}
+
 } // namespace
 
 core::Placement placement_from_value(const Value& value) {
@@ -123,7 +166,9 @@ Value describe_outputs() {
 GdkMonitor* find_monitor(std::string_view connector) {
     const auto all = monitors();
     const auto found = std::ranges::find_if(all, [connector](GdkMonitor* monitor) {
-        return text(gdk_monitor_get_connector(monitor)) == connector;
+        // A monitor with no connector never matches, not even the empty name.
+        const char* name = gdk_monitor_get_connector(monitor);
+        return name != nullptr && name == connector;
     });
     return found == all.end() ? nullptr : *found;
 }
@@ -149,42 +194,19 @@ BarWindow::BarWindow(GtkApplication* app, const core::Placement& placement, GdkM
     : window_(app != nullptr ? GTK_WINDOW(gtk_application_window_new(app))
                              : GTK_WINDOW(gtk_window_new())),
       output_(placement.output), options_(placement.window) {
-    gtk_layer_init_for_window(window_);
-    gtk_layer_set_namespace(window_, options_.namespace_name.c_str());
-    gtk_layer_set_monitor(window_, monitor);
-    gtk_layer_set_layer(window_, shell_layer(options_.layer));
-    gtk_layer_set_keyboard_mode(window_, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
-    // Report a closed surface instead of letting gtk-layer-shell remap it on another output.
-    gtk_layer_set_respect_close(window_, true);
-    gtk_layer_set_anchor(
-        window_, options_.bottom ? GTK_LAYER_SHELL_EDGE_BOTTOM : GTK_LAYER_SHELL_EDGE_TOP, true);
-    gtk_layer_set_anchor(window_, GTK_LAYER_SHELL_EDGE_LEFT, true);
-    gtk_layer_set_anchor(window_, GTK_LAYER_SHELL_EDGE_RIGHT, true);
-    constexpr std::array edges{GTK_LAYER_SHELL_EDGE_TOP, GTK_LAYER_SHELL_EDGE_RIGHT,
-                               GTK_LAYER_SHELL_EDGE_BOTTOM, GTK_LAYER_SHELL_EDGE_LEFT};
-    for (std::size_t i = 0; i < edges.size(); ++i) {
-        gtk_layer_set_margin(window_, edges[i], options_.margin[i]);
-    }
-    // The zone covers both vertical margins: the compositor adds the anchored edge's,
-    // gtk-layer-shell's automatic zone the far edge's.
-    if (options_.exclusive) {
-        gtk_layer_auto_exclusive_zone_enable(window_);
-    } else {
-        gtk_layer_set_exclusive_zone(window_, 0);
-    }
-    // Without a height, 1 rather than GTK's 200 px default, so the window takes its content's
-    // minimum height: whatever CSS gives it.
-    gtk_window_set_default_size(window_, -1, options_.height > 0 ? options_.height : 1);
-    // Added to the classes GTK gives a window, not assigned over them: replacing them left a bar
-    // unmapped after its output was replugged on Sway.
-    for (const auto& css_class : options_.classes) {
-        gtk_widget_add_css_class(GTK_WIDGET(window_), css_class.c_str());
-    }
+    // GTK's toplevel list holds the window's only reference: a close the compositor asks for
+    // destroys it, and the pointer would dangle. This one keeps it valid until the destructor.
+    g_object_ref(window_);
+    place_on_layer(window_, options_, monitor);
+    anchor_to_edges(window_, options_);
+    reserve_space(window_, options_);
+    size_and_classes(window_, options_);
 }
 
 BarWindow::~BarWindow() {
     gtk_window_set_child(window_, nullptr);
     gtk_window_destroy(window_);
+    g_object_unref(window_);
 }
 
 bool BarWindow::shown() const {
@@ -203,9 +225,14 @@ void BarWindow::show(bool wanted) {
 }
 
 void BarWindow::set_content(GtkWidget* widget) {
-    unparent(widget);
+    if (widget != nullptr && gtk_window_get_child(window_) == widget) {
+        return;
+    }
+    if (widget != nullptr) {
+        unparent(widget);
+    }
     gtk_window_set_child(window_, widget);
-    has_content_ = true;
+    has_content_ = widget != nullptr;
 }
 
 } // namespace lunebar::ui

@@ -91,6 +91,7 @@ TEST_CASE("outputs are described by their fields, or just their connector when g
     CHECK(gone.get("connector").as_str() == "NOPE-9");
     CHECK_FALSE(gone.get("make").as_str().has_value());
     CHECK(ui::find_monitor("NOPE-9") == nullptr);
+    CHECK(ui::find_monitor("") == nullptr);
 }
 
 TEST_CASE("an output is labelled by its name when known", "[ui][bars]") {
@@ -151,6 +152,11 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
     bar.set_content(content);
     CHECK(bar.has_content());
     CHECK(gtk_window_get_child(bar.window()) == content);
+    bar.set_content(content); // the same widget again: nothing to do, and nothing lost
+    CHECK(gtk_window_get_child(bar.window()) == content);
+    bar.set_content(nullptr);
+    CHECK_FALSE(bar.has_content());
+    CHECK(gtk_window_get_child(bar.window()) == nullptr);
     g_object_unref(content);
 }
 
