@@ -274,6 +274,7 @@ if get_option('tests')
         'services/tests/system_proc_test.cpp',
         'services/tests/system_reading_test.cpp',
         'services/tests/system_service_test.cpp',
+        'services/tests/tray_model_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [services_dep, fakes_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,

@@ -92,6 +92,10 @@ services_sources = files(
     'src/system/processes.cpp',
     'src/system/reading.cpp',
     'src/system/service.cpp',
+    'src/tray/convert.cpp',
+    'src/tray/icons.cpp',
+    'src/tray/layout.cpp',
+    'src/tray/registry.cpp',
 )
 
 # `services` is what the built-in services share: the values each publishes to the runtimes
