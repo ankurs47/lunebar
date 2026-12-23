@@ -165,6 +165,11 @@ TEST_CASE("widget events are delivered, a freed connection is silent, and method
         "TypeError: GtkLabel has no method 'attach'",
     };
     CHECK(f.records == expected);
+    // The script leaves its handlers and widgets live; shutting down must release every one,
+    // each connection's reference on its widget included.
+    CHECK(f.bridge->handles().live_count() > 0);
+    f.bridge->shutdown();
+    CHECK(f.bridge->handles().live_count() == 0);
 }
 
 TEST_CASE("a bad widget call is a TypeError, and a freed widget is ignored", "[ui][widgets]") {

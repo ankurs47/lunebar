@@ -15,6 +15,15 @@ using contract::Value;
 
 namespace {
 
+// A name GTK reads to its first NUL: `label\0x` would be `label`.
+std::string name_arg(const Args& args, std::size_t index) {
+    auto name = args.string(index);
+    if (name.contains('\0')) {
+        throw HostError::invalid("a name can't hold a NUL character");
+    }
+    return name;
+}
+
 int cell(const Args& args, std::size_t index) {
     const auto n = args.i64(index);
     if (n < std::numeric_limits<int>::min() || n > std::numeric_limits<int>::max()) {
@@ -52,13 +61,14 @@ void invoke_method(GtkWidget* widget, std::string_view method, std::span<const V
     if (GTK_IS_GRID(widget) && method == "attach") {
         attach(widget, child_of(args.u32(0)), args);
     } else if (GTK_IS_LEVEL_BAR(widget) && method == "add_offset_value") {
-        gtk_level_bar_add_offset_value(GTK_LEVEL_BAR(widget), args.string(0).c_str(), args.f64(1));
+        gtk_level_bar_add_offset_value(GTK_LEVEL_BAR(widget), name_arg(args, 0).c_str(),
+                                       args.f64(1));
     } else if (GTK_IS_LEVEL_BAR(widget) && method == "remove_offset_value") {
-        gtk_level_bar_remove_offset_value(GTK_LEVEL_BAR(widget), args.string(0).c_str());
+        gtk_level_bar_remove_offset_value(GTK_LEVEL_BAR(widget), name_arg(args, 0).c_str());
     } else if (GTK_IS_STACK(widget) && method == "add_named") {
         const auto child = child_of(args.u32(0));
         // Every argument first: a bad name must not leave the child detached.
-        const auto name = args.string(1);
+        const auto name = name_arg(args, 1);
         unparent(child);
         gtk_stack_add_named(GTK_STACK(widget), child, name.c_str());
     } else {

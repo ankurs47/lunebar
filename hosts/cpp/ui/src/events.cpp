@@ -64,6 +64,9 @@ std::unique_ptr<Connection> controller_connection(GtkWidget* widget, GtkEventCon
     g_object_ref(controller);
     gtk_widget_add_controller(widget, controller);
     return std::make_unique<Connection>([widget, controller, slot = std::move(slot)] {
+        // The handlers hold the slot as raw data and the slot goes with this connection, while the
+        // controller may live on (another reference, or a signal still being delivered).
+        g_signal_handlers_disconnect_by_data(controller, slot.get());
         if (gtk_event_controller_get_widget(controller) == widget) {
             gtk_widget_remove_controller(widget, controller);
         }
@@ -254,6 +257,9 @@ void emit_event(GtkWidget* widget, std::string_view event, const Value& value) {
                 std::format("argument 3: expected a string, got {}", value.kind()));
         }
         require_kind(widget, GTK_TYPE_ENTRY, "entry", event);
+        if (text->contains('\0')) {
+            throw HostError::invalid("input: the text can't hold a NUL character");
+        }
         gtk_editable_set_text(GTK_EDITABLE(widget), std::string(*text).c_str());
     } else if (event == "submit") {
         require_kind(widget, GTK_TYPE_ENTRY, "entry", event);

@@ -79,6 +79,46 @@ TEST_CASE("freeing a connection frees its handler and lets the widget go", "[ui]
     }
 }
 
+TEST_CASE("a controller that outlives its connection has no handler left", "[ui][events]") {
+    const ButtonRef button;
+    GListModel* controllers = gtk_widget_observe_controllers(button.widget);
+    auto connection = ui::connect_event(button.widget, "hover", [](Value) {});
+    GtkEventController* controller = nullptr;
+    for (guint i = 0; i < g_list_model_get_n_items(controllers); ++i) {
+        auto* item = GTK_EVENT_CONTROLLER(g_list_model_get_item(controllers, i));
+        if (GTK_IS_EVENT_CONTROLLER_MOTION(item) && controller == nullptr) {
+            controller = item; // the button has no motion controller of its own
+        } else {
+            g_object_unref(item);
+        }
+    }
+    g_object_unref(controllers);
+    REQUIRE(controller != nullptr);
+    const auto enter = g_signal_lookup("enter", GTK_TYPE_EVENT_CONTROLLER_MOTION);
+    CHECK(g_signal_has_handler_pending(controller, enter, 0, TRUE) != FALSE);
+    connection.reset();
+    // Our reference is the only one now; a handler left on it would hold the freed slot.
+    CHECK(g_signal_has_handler_pending(controller, enter, 0, TRUE) == FALSE);
+    g_object_unref(controller);
+}
+
+TEST_CASE("text and names with a NUL are refused before GTK reads them to the NUL",
+          "[ui][events]") {
+    GtkWidget* entry = g_object_ref_sink(gtk_entry_new());
+    const std::string with_nul("a\0b", 3);
+    CHECK_THROWS_AS(ui::emit_event(entry, "input", Value(with_nul)), contract::HostError);
+    CHECK(std::string(gtk_editable_get_text(GTK_EDITABLE(entry))).empty());
+    g_object_unref(entry);
+
+    GtkWidget* bar = g_object_ref_sink(gtk_level_bar_new());
+    const std::vector<Value> values{Value(with_nul), Value(0.5)};
+    CHECK_THROWS_AS(
+        ui::invoke_method(bar, "add_offset_value", values,
+                          [](std::uint32_t) { return static_cast<GtkWidget*>(nullptr); }),
+        contract::HostError);
+    g_object_unref(bar);
+}
+
 TEST_CASE("a controller goes with its connection, or with its widget", "[ui][events]") {
     SECTION("the connection freed first") {
         const ButtonRef button;
