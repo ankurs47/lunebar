@@ -243,6 +243,8 @@ if get_option('tests')
         'services/tests/compositor_test.cpp',
         'services/tests/feeds_test.cpp',
         'services/tests/hyprland_backend_test.cpp',
+        'services/tests/generic_live_test.cpp',
+        'services/tests/generic_model_test.cpp',
         'services/tests/hyprland_model_test.cpp',
         'services/tests/niri_backend_test.cpp',
         'services/tests/niri_model_test.cpp',

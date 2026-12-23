@@ -19,4 +19,5 @@ libsoup-3.0-dev
 libpulse-dev
 libsecret-1-dev
 libwayland-dev
+libwayland-bin
 libgtk4-layer-shell-dev
