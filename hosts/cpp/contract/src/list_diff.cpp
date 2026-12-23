@@ -14,7 +14,7 @@ namespace lunebar::contract {
 namespace {
 
 /// Lists at most this long are searched in order; a map costs more than it saves.
-constexpr std::size_t index_above = 8;
+constexpr std::size_t kIndexAbove = 8;
 
 /// An `id` that can key a map: ids are strings or whole numbers.
 using Key = std::variant<std::string_view, std::int64_t>;
@@ -43,7 +43,7 @@ const Value& id_of(const Value& item) {
 class Items {
 public:
     explicit Items(std::span<const Value> list) : list_(list) {
-        if (list.size() > index_above) {
+        if (list.size() > kIndexAbove) {
             index_ = build_index(list);
         }
     }

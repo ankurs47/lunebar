@@ -19,7 +19,7 @@ public:
     static constexpr unsigned kCacheBytes = 4U << 20U;
 
     /// A session that identifies itself as `user_agent` and caches in `cache_dir` when given.
-    SoupHttpClient(core::Scheduler& scheduler, std::string user_agent,
+    SoupHttpClient(core::Scheduler& scheduler, const std::string& user_agent,
                    const std::optional<std::filesystem::path>& cache_dir);
     ~SoupHttpClient() override;
     SoupHttpClient(const SoupHttpClient&) = delete;

@@ -3,7 +3,9 @@ Checks: >
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-unchecked-optional-access,
+  -bugprone-signed-bitwise,
   clang-analyzer-*,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
   cppcoreguidelines-avoid-capturing-lambda-coroutines,
   cppcoreguidelines-misleading-capture-default-by-value,
   modernize-*,
@@ -22,7 +24,9 @@ Checks: >
   -readability-else-after-return,
   -readability-uppercase-literal-suffix,
   -readability-trailing-comma
-HeaderFilterRegex: 'hosts/cpp/(include|core|contract|testing)/.*\.(hpp|cpp)$'
+HeaderFilterRegex: 'hosts/cpp/(include|core|contract|testing|engine|platform|bridge|ui|pick|builtins)/.*\.(hpp|cpp)$'
+# Generated from the schemas; fix the generator, not its output.
+ExcludeHeaderFilterRegex: '/generated/'
 FormatStyle: file
 CheckOptions:
   - key: readability-identifier-naming.ClassCase
@@ -42,6 +46,12 @@ CheckOptions:
   - key: readability-identifier-naming.ProtectedMemberSuffix
     value: '_'
   - key: readability-identifier-naming.GlobalConstantCase
-    value: UPPER_CASE
-  - key: readability-identifier-naming.ConstexprVariableCase
-    value: lower_case
+    value: CamelCase
+  - key: readability-identifier-naming.GlobalConstantPrefix
+    value: k
+  - key: readability-identifier-naming.ClassConstantCase
+    value: CamelCase
+  - key: readability-identifier-naming.ClassConstantPrefix
+    value: k
+  # Namespace-scope and class constants are `kName`; function-local constants stay lower_case like
+  # any local (a ConstexprVariable rule would apply to both).

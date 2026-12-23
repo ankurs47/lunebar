@@ -126,8 +126,7 @@ private:
                 return false;
             }
         }
-        if (at_ < text_.size() &&
-            std::string_view(",}] \t\r\n").find(text_[at_]) == std::string_view::npos) {
+        if (at_ < text_.size() && !std::string_view(",}] \t\r\n").contains(text_[at_])) {
             return false;
         }
         const auto* begin = text_.data() + start;
@@ -137,8 +136,7 @@ private:
     // A number, `true`, `false` or `null`: up to the next structural character.
     bool skip_literal() {
         const auto start = at_;
-        while (at_ < text_.size() &&
-               std::string_view(",}] \t\r\n").find(text_[at_]) == std::string_view::npos) {
+        while (at_ < text_.size() && !std::string_view(",}] \t\r\n").contains(text_[at_])) {
             ++at_;
         }
         return at_ > start;

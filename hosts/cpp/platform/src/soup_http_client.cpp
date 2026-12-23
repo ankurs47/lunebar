@@ -44,7 +44,7 @@ struct SoupHttpClient::State {
     Owned<SoupCache> cache;
 };
 
-SoupHttpClient::SoupHttpClient(core::Scheduler& scheduler, std::string user_agent,
+SoupHttpClient::SoupHttpClient(core::Scheduler& scheduler, const std::string& user_agent,
                                const std::optional<std::filesystem::path>& cache_dir)
     : scheduler_(scheduler), state_(std::make_shared<State>()) {
     state_->session.reset(soup_session_new_with_options("user-agent", user_agent.c_str(), nullptr));

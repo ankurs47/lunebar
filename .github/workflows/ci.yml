@@ -200,11 +200,68 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1
         run: meson test -C hosts/cpp/build-${{ matrix.name }} --print-errorlogs
 
+  # clang-tidy over the C++ host. Findings are report only for now: counted per check in the job
+  # summary, and run-clang-tidy exits 0 on warnings. A run that cannot happen (no compile database,
+  # no config, a crash) fails the job. Findings block once the count is zero, by adding
+  # `-warnings-as-errors='*'` to the run.
+  tidy:
+    name: C++23 host clang-tidy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        uses: ./.github/actions/apt-install
+        with:
+          lists: tools/ci/apt-cpp.txt
+      - name: Configure and build (generated sources)
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          meson setup hosts/cpp/build-tidy hosts/cpp
+          meson compile -C hosts/cpp/build-tidy
+      - name: Run clang-tidy
+        working-directory: hosts/cpp
+        run: |
+          # A header's finding is reported once per file that includes it: count each once.
+          # Keep run-clang-tidy's status for the end: the summary is written either way.
+          status=0
+          run-clang-tidy -quiet -p build-tidy -j"$(nproc)" \
+            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|testing|pick)/(src|tests)/.*\.cpp$' \
+            > "$RUNNER_TEMP/tidy.txt" 2>&1 || status=$?
+          grep -E '^[^ ]+:[0-9]+:[0-9]+: (warning|error): ' "$RUNNER_TEMP/tidy.txt" |
+            sort -u > "$RUNNER_TEMP/findings.txt" || true
+          {
+            echo "### clang-tidy findings by check ($(wc -l < "$RUNNER_TEMP/findings.txt") in all)"
+            echo '```'
+            grep -oE '\[[A-Za-z0-9.,_-]+\]$' "$RUNNER_TEMP/findings.txt" | sort | uniq -c | sort -rn || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Without these a lost config or a regex that matches nothing reads as "0 findings".
+          if [ ! -f .clang-tidy ]; then
+            echo "hosts/cpp/.clang-tidy is missing"
+            exit 1
+          fi
+          if grep -q 'for 0 files' "$RUNNER_TEMP/tidy.txt"; then
+            echo "clang-tidy ran on no files"
+            exit 1
+          fi
+          exit "$status"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: clang-tidy
+          path: |
+            ${{ runner.temp }}/tidy.txt
+            ${{ runner.temp }}/findings.txt
+          if-no-files-found: ignore
+
   # The one check main's branch protection requires; jobs added above go in `needs`.
   ok:
     name: CI ok
     if: always()
-    needs: [build, cpp, sanitizers, lint, secrets, smoke]
+    needs: [build, cpp, tidy, sanitizers, lint, secrets, smoke]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

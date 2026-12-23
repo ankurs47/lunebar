@@ -21,7 +21,7 @@ namespace {
 using contract::Delivery;
 using contract::Uncaught;
 
-void report_uncaught(Uncaught what, contract::JsError error) {
+void report_uncaught(Uncaught what, const contract::JsError& error) {
     core::log_error("config", "{}: {}", contract::describe(what), error.describe());
 }
 

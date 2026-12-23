@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <unistd.h>
@@ -48,7 +49,7 @@ int red_of(const char* css_class) {
     GdkRGBA color;
     gtk_widget_get_color(label, &color);
     g_object_unref(label);
-    return static_cast<int>(color.red * 255.0F + 0.5F);
+    return static_cast<int>(std::lround(color.red * 255.0F));
 }
 
 struct Fixture {

@@ -24,7 +24,7 @@ GtkWidget* WidgetHandlers::find(std::uint32_t id) const {
 }
 
 GtkWidget* WidgetHandlers::require(std::uint32_t id) const {
-    if (const auto widget = find(id)) {
+    if (auto* const widget = find(id)) {
         return widget;
     }
     throw HostError::invalid(std::format("no widget {}", id));
@@ -32,13 +32,13 @@ GtkWidget* WidgetHandlers::require(std::uint32_t id) const {
 
 Value WidgetHandlers::widget(std::string type) {
     bridge_.require_running("widget");
-    return Value(bridge_.handles().insert(std::make_unique<WidgetResource>(ui::make_widget(type))));
+    return {bridge_.handles().insert(std::make_unique<WidgetResource>(ui::make_widget(type)))};
 }
 
 Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
-    const auto target = require(widget);
+    auto* const target = require(widget);
     // Decoding an image waits for the pool, never the main thread.
-    if (GTK_IS_PICTURE(target) && property == "file") {
+    if ((GTK_IS_PICTURE(target) != 0) && property == "file") {
         pictures_.set_file(widget, GTK_PICTURE(target), value);
         return {};
     }
@@ -47,13 +47,13 @@ Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Valu
 }
 
 Value WidgetHandlers::get(std::uint32_t widget, std::string property) {
-    const auto found = find(widget);
+    auto* const found = find(widget);
     return found != nullptr ? properties_.get(G_OBJECT(found), property) : Value();
 }
 
 Value WidgetHandlers::classes(std::uint32_t widget, std::vector<std::string> add,
                               std::vector<std::string> remove) {
-    const auto target = require(widget);
+    auto* const target = require(widget);
     for (const auto& name : add) {
         gtk_widget_add_css_class(target, name.c_str());
     }
@@ -64,12 +64,12 @@ Value WidgetHandlers::classes(std::uint32_t widget, std::vector<std::string> add
 }
 
 Value WidgetHandlers::place(std::uint32_t parent, std::uint32_t child, std::uint32_t after) {
-    const auto parent_widget = find(parent);
-    const auto child_widget = find(child);
+    auto* const parent_widget = find(parent);
+    auto* const child_widget = find(child);
     if (parent_widget == nullptr || child_widget == nullptr) {
         return {};
     }
-    const auto after_widget = after == 0 ? nullptr : find(after);
+    auto* const after_widget = after == 0 ? nullptr : find(after);
     if (after != 0 && after_widget == nullptr) {
         throw contract::HostError::invalid("place: `after` was freed");
     }
@@ -78,7 +78,7 @@ Value WidgetHandlers::place(std::uint32_t parent, std::uint32_t child, std::uint
 }
 
 Value WidgetHandlers::remove(std::uint32_t /*parent*/, std::uint32_t child) {
-    if (const auto widget = find(child)) {
+    if (auto* const widget = find(child)) {
         ui::unparent(widget);
     }
     return {};

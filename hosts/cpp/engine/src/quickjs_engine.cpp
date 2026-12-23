@@ -32,11 +32,11 @@ private:
     EngineState& state_;
 };
 
-int interrupt(JSContext*, void* opaque) noexcept {
+int interrupt(JSContext* /*unused*/, void* opaque) noexcept {
     return static_cast<EngineState*>(opaque)->interrupted() ? 1 : 0;
 }
 
-void track_rejection(JSContext*, JSValueConst promise, JSValueConst reason, bool handled,
+void track_rejection(JSContext* /*unused*/, JSValueConst promise, JSValueConst reason, bool handled,
                      void* opaque) noexcept {
     try {
         static_cast<EngineState*>(opaque)->track_rejection(promise, reason, handled);
@@ -92,7 +92,7 @@ public:
         enter([&] { state_.call_dispatch(std::move(delivery)); });
     }
 
-    contract::MemoryStats memory() const override {
+    [[nodiscard]] contract::MemoryStats memory() const override {
         JSMemoryUsage usage;
         JS_ComputeMemoryUsage(runtime_.get(), &usage);
         return {usage.memory_used_size, usage.obj_count,   usage.str_count,

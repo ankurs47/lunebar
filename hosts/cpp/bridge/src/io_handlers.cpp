@@ -34,7 +34,7 @@ std::string reduced_text(Reduced reduced) {
 
 Value IoHandlers::token() {
     bridge_.require_running("token");
-    return Value(bridge_.handles().insert(std::make_unique<TokenResource>()));
+    return {bridge_.handles().insert(std::make_unique<TokenResource>())};
 }
 
 Value IoHandlers::spawn_detached(std::vector<std::string> argv) {
@@ -245,7 +245,7 @@ std::unique_ptr<contract::Resource> IoHandlers::socket(std::string path, EventEm
     auto flow = std::make_shared<SocketFlow>(SocketFlow{.events = std::move(events), .lines = {}});
     auto connection = bridge_.sockets().connect(
         std::move(path),
-        {.on_ready = [flow](std::optional<std::string> error) { flow->ready(error); },
+        {.on_ready = [flow](const std::optional<std::string>& error) { flow->ready(error); },
          .on_data = [flow](std::string_view chunk) { flow->data(chunk); },
          .on_end = [flow](std::optional<std::string> error) { flow->end(std::move(error)); }});
     return std::make_unique<SocketResource>(std::move(connection), flow->freed);
@@ -296,7 +296,7 @@ IoHandlers::websocket(std::string url, std::vector<std::pair<std::string, std::s
          .headers = std::move(headers),
          .protocols = std::move(protocols),
          .max_message_bytes = max_message_bytes},
-        {.on_ready = [flow](std::optional<std::string> error) { flow->ready(error); },
+        {.on_ready = [flow](const std::optional<std::string>& error) { flow->ready(error); },
          .on_message = [flow](std::string text) { flow->message(std::move(text)); },
          .on_end = [flow](std::optional<std::string> reason) { flow->end(std::move(reason)); }});
     return std::make_unique<WebSocketResource>(std::move(connection));

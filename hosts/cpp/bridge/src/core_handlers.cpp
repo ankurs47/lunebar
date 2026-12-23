@@ -19,7 +19,7 @@ using contract::Value;
 namespace {
 
 Value path_value(const std::filesystem::path& path) {
-    return Value(path.string());
+    return {path.string()};
 }
 
 std::int64_t microseconds(auto duration) {
@@ -117,15 +117,15 @@ Value CoreHandlers::print(std::string text, std::optional<bool> stderr) {
 
 Value CoreHandlers::file_exists(std::string path) {
     std::error_code ignored;
-    return Value(std::filesystem::exists(path, ignored));
+    return {std::filesystem::exists(path, ignored)};
 }
 
 Value CoreHandlers::monotonic_us() {
-    return Value(microseconds(bridge_.options_.scheduler.now().time_since_epoch()));
+    return {microseconds(bridge_.options_.scheduler.now().time_since_epoch())};
 }
 
 Value CoreHandlers::real_us() {
-    return Value(microseconds(bridge_.options_.wall_clock().time_since_epoch()));
+    return {microseconds(bridge_.options_.wall_clock().time_since_epoch())};
 }
 
 } // namespace lunebar::bridge

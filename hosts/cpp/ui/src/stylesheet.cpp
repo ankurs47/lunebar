@@ -18,21 +18,22 @@ std::string shown_path(const std::filesystem::path& path, const std::filesystem:
 }
 
 void apply_scheme(GtkCssProvider* provider, GdkDisplay* display) {
-    constexpr const char* kSetting = "gtk-interface-color-scheme";
-    constexpr const char* kProperty = "prefers-color-scheme";
+    constexpr const char* setting_name = "gtk-interface-color-scheme";
+    constexpr const char* property_name = "prefers-color-scheme";
     // The display's own settings, as `Styles` watches: not the default display's.
     GtkSettings* settings = gtk_settings_get_for_display(display);
-    GParamSpec* from = settings != nullptr
-                           ? g_object_class_find_property(G_OBJECT_GET_CLASS(settings), kSetting)
-                           : nullptr;
+    GParamSpec* from =
+        settings != nullptr
+            ? g_object_class_find_property(G_OBJECT_GET_CLASS(settings), setting_name)
+            : nullptr;
     if (from == nullptr ||
-        g_object_class_find_property(G_OBJECT_GET_CLASS(provider), kProperty) == nullptr) {
+        g_object_class_find_property(G_OBJECT_GET_CLASS(provider), property_name) == nullptr) {
         return; // GTK before 4.20 has neither
     }
     GValue value = G_VALUE_INIT;
     g_value_init(&value, from->value_type);
-    g_object_get_property(G_OBJECT(settings), kSetting, &value);
-    g_object_set_property(G_OBJECT(provider), kProperty, &value);
+    g_object_get_property(G_OBJECT(settings), setting_name, &value);
+    g_object_set_property(G_OBJECT(provider), property_name, &value);
     g_value_unset(&value);
 }
 
