@@ -1,6 +1,7 @@
 #include "lunebar/platform/dbus/names.hpp"
 
 #include "lunebar/core/log.hpp"
+#include "lunebar/platform/dbus/call.hpp"
 
 #include <giomm/dbusownname.h>
 #include <giomm/dbuswatchname.h>
@@ -14,6 +15,9 @@ struct NameWatch::Watching {
 };
 
 namespace {
+
+constexpr auto kDaemon = "org.freedesktop.DBus";
+constexpr auto kDaemonPath = "/org/freedesktop/DBus";
 
 unsigned watch_on(const Connection& connection, std::string_view name, NameWatch::Report report) {
     const auto shared = std::make_shared<NameWatch::Report>(std::move(report));
@@ -90,6 +94,81 @@ NameWatch& NameWatch::operator=(NameWatch&& other) noexcept {
         connecting_ = std::move(other.connecting_);
     }
     return *this;
+}
+
+struct NamespaceWatch::State {
+    std::string prefix;
+    Changed changed;
+    std::function<void()> listed;
+
+    // Under the namespace: its own name, or one below it.
+    [[nodiscard]] bool covers(std::string_view name) const {
+        return name == prefix || (name.starts_with(prefix) && name.size() > prefix.size() &&
+                                  name[prefix.size()] == '.');
+    }
+};
+
+core::Task<void> NamespaceWatch::list(std::stop_token stop, std::weak_ptr<State> weak,
+                                      core::Scheduler* scheduler, Connection connection) {
+    std::vector<std::string> names;
+    try {
+        const auto reply =
+            co_await call(*scheduler, std::move(connection),
+                          {.name = kDaemon, .path = kDaemonPath, .iface = kDaemon}, "ListNames",
+                          Glib::VariantContainerBase(), CallMode::NoAutoStart, stop);
+        Glib::Variant<std::vector<Glib::ustring>> all;
+        reply.get_child(all, 0);
+        for (const auto& name : all.get()) {
+            names.push_back(name.raw());
+        }
+    } catch (const core::Error& error) {
+        if (stop.stop_requested()) {
+            co_return;
+        }
+        core::log_debug("dbus", "can't list the bus names: {}", error.what());
+    }
+    const auto state = weak.lock();
+    if (!state) {
+        co_return;
+    }
+    for (const auto& name : names) {
+        if (state->covers(name)) {
+            state->changed(name, false, true);
+        }
+    }
+    state->listed();
+}
+
+NamespaceWatch::NamespaceWatch(core::Scheduler& scheduler, Connection connection,
+                               std::string prefix, Changed changed, std::function<void()> listed)
+    : connection_(std::move(connection)),
+      state_(std::make_shared<State>(State{.prefix = std::move(prefix),
+                                           .changed = std::move(changed),
+                                           .listed = std::move(listed)})) {
+    // Before the listing, so a name that comes while it is out is not missed.
+    subscription_ = connection_->signal_subscribe(
+        [weak = std::weak_ptr(state_)](
+            const Connection&, const Glib::ustring&, const Glib::ustring&, const Glib::ustring&,
+            const Glib::ustring&, const Glib::VariantContainerBase& parameters) {
+            const auto state = weak.lock();
+            if (!state || parameters.get_n_children() != 3) {
+                return;
+            }
+            Glib::Variant<Glib::ustring> name;
+            Glib::Variant<Glib::ustring> before;
+            Glib::Variant<Glib::ustring> after;
+            parameters.get_child(name, 0);
+            parameters.get_child(before, 1);
+            parameters.get_child(after, 2);
+            state->changed(name.get().raw(), !before.get().empty(), !after.get().empty());
+        },
+        kDaemon, kDaemon, "NameOwnerChanged", kDaemonPath, state_->prefix,
+        Gio::DBus::SignalFlags::MATCH_ARG0_NAMESPACE);
+    listing_.spawn(list, std::weak_ptr(state_), &scheduler, connection_);
+}
+
+NamespaceWatch::~NamespaceWatch() {
+    connection_->signal_unsubscribe(subscription_);
 }
 
 NameOwner::NameOwner(const Connection& connection, std::string_view name,
