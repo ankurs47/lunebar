@@ -14,6 +14,8 @@ enum class ErrorKind : std::uint8_t {
     InvalidArgument,
     Cancelled,
     TimedOut,
+    /// What was asked of has no such method, object or owner: asking again won't help.
+    Missing,
     Failed,
 };
 
@@ -35,6 +37,9 @@ public:
     }
     [[nodiscard]] static Error timed_out(const std::string& message = "timed out") {
         return {ErrorKind::TimedOut, message};
+    }
+    [[nodiscard]] static Error missing(const std::string& message) {
+        return {ErrorKind::Missing, message};
     }
     [[nodiscard]] static Error failed(const std::string& message) {
         return {ErrorKind::Failed, message};

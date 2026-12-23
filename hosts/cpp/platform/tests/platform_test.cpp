@@ -14,6 +14,7 @@
 
 #include "test_context.hpp"
 
+#include <giomm/dbuserror.h>
 #include <giomm/error.h>
 #include <giomm/init.h>
 #include <giomm/subprocess.h>
@@ -361,6 +362,14 @@ TEST_CASE("error_from_glib maps GIO error codes", "[platform][gio_call]") {
     REQUIRE(platform::error_from_glib(cancelled).kind() == ErrorKind::Cancelled);
     REQUIRE(platform::error_from_glib(timed_out).kind() == ErrorKind::TimedOut);
     REQUIRE(platform::error_from_glib(other).kind() == ErrorKind::Failed);
+    for (const auto code :
+         {Gio::DBus::Error::UNKNOWN_METHOD, Gio::DBus::Error::UNKNOWN_OBJECT,
+          Gio::DBus::Error::SERVICE_UNKNOWN, Gio::DBus::Error::NAME_HAS_NO_OWNER}) {
+        const Gio::DBus::Error absent(code, "x");
+        REQUIRE(platform::error_from_glib(absent).kind() == ErrorKind::Missing);
+    }
+    const Gio::DBus::Error refused(Gio::DBus::Error::ACCESS_DENIED, "x");
+    REQUIRE(platform::error_from_glib(refused).kind() == ErrorKind::Failed);
 }
 
 TEST_CASE("gio_call carries a value and translates a throwing start", "[platform][gio_call]") {
