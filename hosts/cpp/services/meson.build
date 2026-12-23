@@ -1,4 +1,5 @@
 services_sources = files(
+    'src/arguments.cpp',
     'src/battery/convert.cpp',
     'src/battery/service.cpp',
     'src/battery/upower.cpp',
@@ -18,6 +19,9 @@ services_sources = files(
     'src/brightness/snapshot.cpp',
     'src/caps.cpp',
     'src/feeds.cpp',
+    'src/network/service.cpp',
+    'src/network/snapshot.cpp',
+    'src/network/values.cpp',
     'src/options.cpp',
     'src/power/daemons.cpp',
     'src/power/logind.cpp',

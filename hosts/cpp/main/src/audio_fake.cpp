@@ -2,6 +2,8 @@
 
 #include "lunebar/services/audio/service.hpp"
 
+#include "fake_fields.hpp"
+
 #include <algorithm>
 #include <format>
 
@@ -11,11 +13,6 @@ using contract::Value;
 using namespace services::audio;
 
 namespace {
-
-std::optional<std::string> text(const Value& value, std::string_view key) {
-    const auto field = value.get(key).as_str();
-    return field ? std::optional(std::string(*field)) : std::nullopt;
-}
 
 Port port_of(const Value& value) {
     Port port;

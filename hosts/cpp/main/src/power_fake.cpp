@@ -2,19 +2,12 @@
 
 #include "lunebar/services/power/service.hpp"
 
+#include "fake_fields.hpp"
+
 namespace lunebar::app {
 
 using contract::Value;
 using namespace services::power;
-
-namespace {
-
-std::optional<std::string> text(const Value& value, std::string_view key) {
-    const auto found = value.get(key).as_str();
-    return found ? std::optional(std::string(*found)) : std::nullopt;
-}
-
-} // namespace
 
 Snapshot power_snapshot_of(const Value& value) {
     const auto& can = value.get("can");
