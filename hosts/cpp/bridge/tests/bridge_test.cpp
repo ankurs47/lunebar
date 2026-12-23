@@ -857,7 +857,7 @@ TEST_CASE("idle callbacks run by priority and a freed one never runs") {
     Fixture f;
     f.import_ok("lunebar:/t/idle.js");
     REQUIRE(f.records.size() == 1);
-    CHECK(f.records[0] == "TypeError: no priority 'soon'");
+    CHECK(f.records[0] == "TypeError: idle: no priority 'soon'");
     f.scheduler.run_until_idle();
     CHECK(f.records.size() == 3);
     CHECK(f.records[1] == "2:ended");
@@ -871,7 +871,7 @@ TEST_CASE("format_time formats in a zone, refuses an unknown one, and resumes is
     REQUIRE(f.records.size() == 3);
     CHECK(f.records[0] == "2026-01-02 16:12");
     CHECK(f.records[1] == "TypeError: unknown time zone 'Mars/Olympus'");
-    CHECK(f.records[2] == R"({"timers":1})");
+    CHECK(f.records[2] == R"({"dbus":1})");
     CHECK(f.counts().empty());
 }
 
@@ -952,7 +952,7 @@ TEST_CASE("core functions report the runtime, print, and exit") {
     CHECK(f.records[2] == "false");
     CHECK(f.records[3] == "5000000");
     CHECK(f.records[4] == "0");
-    CHECK(f.records[5] == "TypeError: no level 'loud'");
+    CHECK(f.records[5] == "TypeError: log: no level 'loud'");
     CHECK(f.out.str() == "to out\n");
     CHECK(f.err.str() == "to err\n");
     CHECK(f.bridge->module_files() == std::vector<std::string>{"/cfg/init.js", "/a.js"});
@@ -1074,7 +1074,7 @@ TEST_CASE("a service's state is its values and whether it is ready") {
     Fixture f;
     f.import_ok("lunebar:/t/service_state.js");
     CHECK(f.records == std::vector<std::string>{R"({"values":{"name":"g","level":1},"ready":true})",
-                                                "TypeError: no service 'nope'"});
+                                                "TypeError: service_state: no service 'nope'"});
 }
 
 TEST_CASE("a service subscription reports each update until its handle is freed") {
@@ -1102,9 +1102,10 @@ TEST_CASE("a feed runs while its lease is held, and a touch runs it for a while"
     Fixture f;
     CHECK(f.services.configure("gadget", Value::object({{"linger", Value(0)}})));
     f.import_ok("lunebar:/t/service_feeds.js");
-    CHECK(f.records == std::vector<std::string>{R"({"leases":1})", "TypeError: no feed 'nope'",
-                                                "TypeError: 'always' is always on; it has no "
-                                                "feeds"});
+    CHECK(f.records == std::vector<std::string>{R"({"leases":1})",
+                                                "TypeError: service_acquire: no feed 'nope'",
+                                                "TypeError: service_acquire: 'always' is always "
+                                                "on; it has no feeds"});
     CHECK(f.gadget->feed_log == std::vector<std::string>{"live=true"});
     f.bridge->shutdown(); // the lease goes with the runtime; the touch keeps the feed a while
     CHECK(f.gadget->feeds()->running("live"));

@@ -11,8 +11,9 @@ using namespace lunebar;
 
 namespace {
 
+// `data/init/init.js` is what `lunebar init` writes, as text.
 bool is_module(std::string_view path) {
-    return path.ends_with(".js") || path.ends_with(".mjs");
+    return !path.starts_with("data/") && (path.ends_with(".js") || path.ends_with(".mjs"));
 }
 
 } // namespace

@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <map>
-#include <typeinfo>
 #include <vector>
 
 namespace lunebar::ui {
@@ -83,8 +82,10 @@ bool glyph_covered(const Glib::RefPtr<Pango::Context>& context, std::uint32_t co
 }
 
 Glyph::Glyph(std::string text, Glib::RefPtr<Pango::Context> context, std::string family)
-    : Glib::ObjectBase(typeid(Glyph)), // the interface bases come first: see the class
-      text_(std::move(text)), context_(std::move(context)), family_(std::move(family)) {
+    // The interface bases come first: see the class. The type has the name the tests and the
+    // inspector show, not the one glibmm makes from the C++ class.
+    : Glib::ObjectBase("LunebarGlyph"), text_(std::move(text)), context_(std::move(context)),
+      family_(std::move(family)) {
 }
 
 Glib::RefPtr<Glyph> Glyph::create(char32_t character, const Glib::RefPtr<Pango::Context>& context) {

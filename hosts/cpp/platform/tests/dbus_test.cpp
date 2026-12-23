@@ -85,6 +85,24 @@ TEST_CASE("a call answers with the reply or the remote error", "[platform][dbus]
     CHECK(std::string(failed.error->what()) == "it failed"); // no `GDBus.Error:` prefix
 }
 
+TEST_CASE("the fake service answers as the notification daemon it is told to be",
+          "[platform][dbus]") {
+    World w;
+    if (!w.bus) {
+        SKIP("no dbus-daemon");
+    }
+    fakes::FakeService service(w.bus->connect());
+    service.own_name(true);
+    service.set_server("swaync");
+    const auto info =
+        w.wait(call(w.scheduler, w.bus->connect(), test_object(), "GetServerInformation", {},
+                    CallMode::NoAutoStart, w.scope.stop_token()));
+    REQUIRE(info.value);
+    Glib::Variant<Glib::ustring> name;
+    info.value->get_child(name, 0);
+    CHECK(name.get() == "swaync");
+}
+
 TEST_CASE("a name without an owner is not started, unless asked", "[platform][dbus]") {
     World w;
     if (!w.bus) {

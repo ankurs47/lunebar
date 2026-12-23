@@ -151,7 +151,7 @@ std::uint32_t Args::u32(std::size_t index) const {
     if (auto n = v.as_u32()) {
         return *n;
     }
-    expected(index, "a non-negative 32-bit integer", v);
+    expected(index, "a whole number", v);
 }
 
 std::optional<std::uint32_t> Args::opt_u32(std::size_t index) const {
@@ -167,7 +167,7 @@ std::int64_t Args::i64(std::size_t index) const {
     if (auto n = v.as_i64()) {
         return *n;
     }
-    expected(index, "an integer", v);
+    expected(index, "a whole number", v);
 }
 
 double Args::f64(std::size_t index) const {
