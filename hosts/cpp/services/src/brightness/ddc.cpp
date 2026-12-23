@@ -118,7 +118,11 @@ std::vector<std::string> on_bus(std::uint32_t bus, std::vector<std::string> comm
 core::Task<std::string> Ddc::run(std::vector<std::string> args, std::chrono::milliseconds limit,
                                  std::stop_token stop) const {
     std::vector<std::string> argv{"ddcutil"};
-    const auto shown = std::format("ddcutil {}", args.empty() ? "" : args.front());
+    // The subcommand, past `--bus N` and the other options.
+    const auto word = std::ranges::find_if(args, [](const std::string& arg) {
+        return std::isalpha(static_cast<unsigned char>(arg[0]));
+    });
+    const auto shown = std::format("ddcutil {}", word == args.end() ? "" : *word);
     argv.insert(argv.end(), args.begin(), args.end());
     core::ProcessOutput output;
     try {
