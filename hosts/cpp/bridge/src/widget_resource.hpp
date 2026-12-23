@@ -4,7 +4,8 @@
 #include "lunebar/ui/events.hpp"
 #include "lunebar/ui/widgets.hpp"
 
-#include <gtk/gtk.h>
+#include <glibmm/refptr.h>
+#include <gtkmm/widget.h>
 
 namespace lunebar::bridge {
 
@@ -12,21 +13,20 @@ namespace lunebar::bridge {
 /// of its parent (or destroys a window), so it leaves with its owner.
 class WidgetResource final : public contract::Resource {
 public:
-    /// Takes over the caller's reference.
-    explicit WidgetResource(GtkWidget* widget) noexcept : widget_(widget) {}
-    ~WidgetResource() override {
-        ui::release(widget_);
-        g_object_unref(widget_);
-    }
+    /// Takes over the caller's reference; the wrapper is a managed one, so it is deleted with the
+    /// widget and the `RefPtr` only counts the reference.
+    explicit WidgetResource(GtkWidget* widget)
+        : widget_(Glib::make_refptr_for_instance(&ui::wrapped(widget))) {}
+    ~WidgetResource() override { ui::release(widget_->gobj()); }
 
     WidgetResource(const WidgetResource&) = delete;
     WidgetResource& operator=(const WidgetResource&) = delete;
 
     [[nodiscard]] std::string_view kind() const noexcept override { return "widgets"; }
-    [[nodiscard]] GtkWidget* widget() const noexcept { return widget_; }
+    [[nodiscard]] GtkWidget* widget() const noexcept { return widget_->gobj(); }
 
 private:
-    GtkWidget* widget_;
+    Glib::RefPtr<Gtk::Widget> widget_;
 };
 
 /// A widget event JS listens to: freeing the handle disconnects it.
