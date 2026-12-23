@@ -246,6 +246,10 @@ jobs:
         env:
           CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
       - name: Startup, memory and CPU budget
+        # The Rust host's 42 MiB plus the C++ bindings' pages (measured: +9 MiB locally); tighten
+        # to the first CI reading.
+        env:
+          LUNEBAR_BUDGET_PSS_MIB: 52
         run: tools/bench/run.sh tests/perf/budget.sh hosts/cpp/build-release/main/lunebar
       - if: failure()
         uses: actions/upload-artifact@v7
