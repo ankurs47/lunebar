@@ -12,8 +12,8 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iostream>
 #include <iterator>
+#include <print>
 #include <set>
 #include <string>
 #include <vector>
@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
         write_file(out_file, table_source(inputs, compiled));
         write_file(depfile, depfile_text(out_file, inputs, {js_dir, data_dir}));
     } catch (const std::exception& error) {
-        std::cerr << "embed_builtins: " << error.what() << "\n";
+        std::println(stderr, "embed_builtins: {}", error.what());
         return 1;
     }
     return 0;
