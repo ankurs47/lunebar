@@ -81,6 +81,7 @@ subdir('engine')
 subdir('builtins')
 subdir('testing')
 subdir('platform')
+subdir('pick')
 subdir('ui')
 subdir('bridge')
 
@@ -132,6 +133,15 @@ if get_option('tests')
         cpp_args: lunebar_cpp_args,
     )
     test('bridge_tests', bridge_test_exe)
+
+    pick_test_exe = executable(
+        'pick_test',
+        'pick/tests/pick_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [pick_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('pick_tests', pick_test_exe)
 
     ui_test_exe = executable(
         'ui_test',
@@ -231,6 +241,20 @@ if get_option('tests')
             meson.current_source_dir() / 'engine/src',
         ],
     )
+    # `pick` is jq over text: `core` and libjq, nothing else.
+    test(
+        'pick_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/pick/',
+            '--allow-system', 'jq',
+            meson.current_source_dir() / 'include/lunebar/pick',
+            meson.current_source_dir() / 'pick/src',
+        ],
+    )
     # `ui` is GTK on top of the protocol's values: `core`, `contract` and GLib/GTK, nothing else.
     test(
         'ui_layer_check',
@@ -259,6 +283,7 @@ if get_option('tests')
             '--allow', 'lunebar/core/',
             '--allow', 'lunebar/contract/',
             '--allow', 'lunebar/bridge/',
+            '--allow', 'lunebar/pick/',
             '--allow', 'lunebar/ui/',
             '--allow-system', 'glib',
             '--allow-system', 'gtk',

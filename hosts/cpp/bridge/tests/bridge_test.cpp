@@ -60,7 +60,9 @@ constexpr contract::EmbeddedFile kFiles[] = {
                    "__host.read_file(__host.info().env.READ_ME, null, token, 1);\n"
                    "__host.read_file('/no/such/file', null, token, 2);\n"
                    "__host.read_file('/', null, token, 3);\n"
-                   "__host.read_file('/x', '.n', token, 4);\n"},
+                   "__host.read_file(__host.info().env.READ_ME, '.n', token, 4);\n"
+                   "__host.read_file(__host.info().env.READ_ME, 'error(\"bad\")', token, 5);\n"
+                   "__host.pick('.n + 1', '{\"n\":1}', token, 6);\n"},
     {"t/watch.js", "__host.set_dispatch((id, kind, payload) => "
                    "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
                    "globalThis.watch = __host.watch_file('/cfg/style.css', 1);\n"
@@ -176,7 +178,7 @@ struct Chatty final : contract::Resource {
 /// A file with known contents, for `read_file`.
 std::string read_me_path() {
     const auto path = std::filesystem::temp_directory_path() / "lunebar-bridge-read-me.txt";
-    std::ofstream(path) << "hello";
+    std::ofstream(path) << R"({"n":41})";
     return path.string();
 }
 
@@ -429,16 +431,19 @@ TEST_CASE("freeing a stream from its last line stops the report") {
 TEST_CASE("read_file answers with the text, null for a missing file, and an error otherwise") {
     Fixture f;
     f.import_ok("lunebar:/t/files.js");
-    while (f.records.size() < 4) {
+    while (f.records.size() < 6) {
         REQUIRE(f.scheduler.wait_and_drain(2s));
     }
     std::ranges::sort(f.records);
     CHECK_THAT(f.records[0],
                Catch::Matchers::StartsWith(
                    R"(err:{"name":"Error","message":"can't read /: Is a directory")"));
-    CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("not built yet"));
-    CHECK(f.records[2] == R"(ok:"hello")");
-    CHECK(f.records[3] == "ok:null");
+    CHECK_THAT(f.records[1],
+               Catch::Matchers::StartsWith(R"(err:{"name":"PickError","message":"bad")"));
+    CHECK(f.records[2] == R"(ok:"41")");
+    CHECK(f.records[3] == R"(ok:"{\"n\":41}")");
+    CHECK(f.records[4] == "ok:2");
+    CHECK(f.records[5] == "ok:null");
     f.scheduler.run_until_idle();
     CHECK(f.counts() == "tokens=1 ");
 }
