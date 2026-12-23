@@ -54,24 +54,6 @@ Glib::RefPtr<Gdk::Texture> texture_of(const Pixels& pixels) {
 
 } // namespace
 
-class PictureLoader::WeakPicture {
-public:
-    // gtkmm has no weak reference, so this is the GLib one.
-    explicit WeakPicture(Gtk::Picture& picture) { g_weak_ref_init(&ref_, picture.gobj()); }
-    ~WeakPicture() { g_weak_ref_clear(&ref_); }
-    WeakPicture(const WeakPicture&) = delete;
-    WeakPicture& operator=(const WeakPicture&) = delete;
-
-    /// The picture, held for the caller, or null once it is gone.
-    [[nodiscard]] Glib::RefPtr<Gtk::Picture> get() {
-        auto* const held = static_cast<GtkPicture*>(g_weak_ref_get(&ref_));
-        return held != nullptr ? Glib::make_refptr_for_instance(Glib::wrap(held)) : nullptr;
-    }
-
-private:
-    GWeakRef ref_;
-};
-
 void PictureLoader::set_file(std::uint32_t id, Gtk::Picture& picture, const Value& value) {
     if (!value.is_null() && !value.as_str()) {
         throw HostError::invalid("GtkPicture.file: expected a path or URI");
@@ -86,11 +68,12 @@ void PictureLoader::set_file(std::uint32_t id, Gtk::Picture& picture, const Valu
     // As PropertyBinder does for a file path: GLib would read to the first NUL.
     contract::reject_nul(*source, "GtkPicture.file");
     latest_[id] = token;
-    scope_.spawn(load(id, token, std::string(*source), std::make_shared<WeakPicture>(picture)));
+    scope_.spawn(load(id, token, std::string(*source),
+                      std::make_shared<ui::WeakRef<Gtk::Picture>>(picture)));
 }
 
 core::Task<void> PictureLoader::load(std::uint32_t id, std::uint64_t token, std::string source,
-                                     std::shared_ptr<WeakPicture> picture) {
+                                     std::shared_ptr<ui::WeakRef<Gtk::Picture>> picture) {
     std::optional<Pixels> pixels;
     std::string failure;
     try {
@@ -107,7 +90,7 @@ core::Task<void> PictureLoader::load(std::uint32_t id, std::uint64_t token, std:
         co_return;
     }
     latest_.erase(newest);
-    const auto target = picture->get();
+    const auto target = picture->lock();
     if (!target) {
         co_return;
     }

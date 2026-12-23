@@ -1,8 +1,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/events.hpp"
+#include "lunebar/ui/weak_ref.hpp"
 #include "lunebar/ui/widgets.hpp"
-
-#include "weak_ref.hpp"
 
 #include <gtkmm/entry.h>
 #include <gtkmm/eventcontrollermotion.h>
@@ -79,7 +78,7 @@ TEST_CASE("freeing a connection frees its handler and lets the widget go", "[ui]
     for (const char* event : {"clicked", "hover", "click"}) {
         CAPTURE(event);
         auto button = made_button();
-        const WeakRef weak_widget(button->gobj());
+        const ui::WeakRef weak_widget(*button);
         auto handler_state = std::make_shared<int>(0);
         const std::weak_ptr<int> weak_handler = handler_state;
         auto connection = ui::connect_event(*button, event, [handler_state](const Value&) {});
@@ -138,7 +137,7 @@ TEST_CASE("a controller goes with its connection, or with its widget", "[ui][eve
         auto connection = ui::connect_event(*button, "hover", [](const Value&) {});
         auto controller = motion_controller(*button);
         REQUIRE(controller != nullptr);
-        const WeakRef weak_controller(controller->gobj());
+        const ui::WeakRef weak_controller(*controller);
         controller = nullptr; // the connection's reference is the one left
         g_object_run_dispose(G_OBJECT(button->gobj()));
         button.reset();
