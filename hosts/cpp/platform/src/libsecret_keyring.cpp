@@ -3,11 +3,14 @@
 #include "lunebar/core/error.hpp"
 #include "lunebar/platform/gio_call.hpp"
 
+#include "glib_owned.hpp"
+
 #include <giomm/asyncresult.h>
 #include <glibmm/error.h>
 
 #include <format>
 #include <libsecret/secret.h>
+#include <memory>
 
 namespace lunebar::platform {
 
@@ -53,11 +56,11 @@ core::Task<std::optional<std::string>> LibsecretKeyring::lookup(std::string name
                                        "name", name.c_str(), nullptr);
             },
             [](const Glib::RefPtr<Gio::AsyncResult>& result) -> std::optional<std::string> {
-                GError* error = nullptr;
+                OwnedError error;
                 const std::unique_ptr<gchar, Free> found(
-                    secret_password_lookup_finish(result->gobj(), &error));
-                if (error != nullptr) {
-                    Glib::Error::throw_exception(error);
+                    secret_password_lookup_finish(result->gobj(), std::out_ptr(error)));
+                if (error) {
+                    Glib::Error::throw_exception(error.release());
                 }
                 return found ? std::optional<std::string>(found.get()) : std::nullopt;
             });

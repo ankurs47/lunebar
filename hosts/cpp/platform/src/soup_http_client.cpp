@@ -3,24 +3,22 @@
 #include "lunebar/core/error.hpp"
 #include "lunebar/platform/gio_call.hpp"
 
+#include "glib_owned.hpp"
 #include "soup_message.hpp"
 
 #include <giomm/asyncresult.h>
+#include <glibmm/bytes.h>
 #include <glibmm/error.h>
 
 #include <algorithm>
 #include <cctype>
 #include <format>
 #include <libsoup/soup.h>
+#include <memory>
 
 namespace lunebar::platform {
 
 namespace {
-
-template <typename T> struct Unref {
-    void operator()(T* object) const noexcept { g_object_unref(object); }
-};
-template <typename T> using Owned = std::unique_ptr<T, Unref<T>>;
 
 void collect_header(const char* name, const char* value, gpointer out) {
     std::string key(name);
@@ -86,17 +84,15 @@ core::Task<core::HttpResponse> SoupHttpClient::send(core::HttpRequest request,
                                                  new Gio::SlotAsyncReady(slot));
             },
             [state](const Glib::RefPtr<Gio::AsyncResult>& result) {
-                GError* error = nullptr;
-                GBytes* bytes =
-                    soup_session_send_and_read_finish(state->session.get(), result->gobj(), &error);
-                if (error != nullptr) {
-                    Glib::Error::throw_exception(error);
+                OwnedError error;
+                const auto bytes = Glib::wrap(soup_session_send_and_read_finish(
+                    state->session.get(), result->gobj(), std::out_ptr(error)));
+                if (error) {
+                    Glib::Error::throw_exception(error.release());
                 }
                 gsize size = 0;
-                const auto* data = static_cast<const char*>(g_bytes_get_data(bytes, &size));
-                std::string text(data == nullptr ? "" : data, size);
-                g_bytes_unref(bytes);
-                return text;
+                const auto* data = static_cast<const char*>(bytes->get_data(size));
+                return std::string(data == nullptr ? "" : data, size);
             });
     } catch (const core::Error& error) {
         if (error.kind() == core::ErrorKind::TimedOut) {
