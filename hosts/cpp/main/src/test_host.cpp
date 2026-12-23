@@ -4,6 +4,7 @@
 #include "lunebar/ui/test_support.hpp"
 
 #include "battery_fake.hpp"
+#include "brightness_fake.hpp"
 #include "power_fake.hpp"
 #include "sensors_fake.hpp"
 #include "system_fake.hpp"
@@ -69,7 +70,8 @@ TestHost::TestHost(bridge::Bridge& bridge, core::FileWatcher& watcher,
                    std::span<const contract::EmbeddedFile> embedded)
     : bridge_(bridge), watcher_(watcher), embedded_(embedded) {
     fakes_.add("battery", std::make_unique<BatteryFake>(bridge.services()));
-    fakes_.add("power", std::make_unique<PowerFake>(bridge.services()));
+    fakes_.add("brightness", std::make_unique<BrightnessFake>(bridge.services()));
+    fakes_.add("power",std::make_unique<PowerFake>(bridge.services()));
     fakes_.add("sensors", std::make_unique<SensorsFake>(bridge.services()));
     fakes_.add("system", std::make_unique<SystemFake>(bridge.services()));
 }
