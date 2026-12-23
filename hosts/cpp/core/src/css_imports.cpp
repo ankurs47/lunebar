@@ -1,8 +1,8 @@
 #include "lunebar/core/css_imports.hpp"
 
+#include "lunebar/core/lookup.hpp"
 #include "lunebar/core/path.hpp"
 
-#include <algorithm>
 #include <fstream>
 #include <iterator>
 
@@ -53,10 +53,9 @@ std::string_view target_of(std::string_view rest) {
 
 void add_with_imports(const std::filesystem::path& path,
                       std::vector<std::filesystem::path>& files) {
-    if (std::ranges::contains(files, path)) {
+    if (!push_unique(files, path)) {
         return;
     }
-    files.push_back(path);
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         return;
