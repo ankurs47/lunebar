@@ -14,6 +14,7 @@ ui_sources = files(
     'src/property_binder.cpp',
     'src/styles.cpp',
     'src/stylesheet.cpp',
+    'src/wayland.cpp',
     'src/widget_factory.cpp',
 )
 
@@ -29,6 +30,8 @@ giomm_dep = dependency('giomm-2.68', version: '>=2.76', include_type: 'system')
 gobject_dep = dependency('gobject-2.0', version: '>=2.74', include_type: 'system')
 
 layer_shell_dep = dependency('gtk4-layer-shell-0', include_type: 'system')
+# `gdk_wayland_monitor_get_wl_output`, to name the compositor's outputs by GDK's connectors.
+gtk_wayland_dep = dependency('gtk4-wayland', include_type: 'system')
 
 ui_deps = [
     core_dep,
@@ -39,6 +42,7 @@ ui_deps = [
     giomm_dep,
     gobject_dep,
     layer_shell_dep,
+    gtk_wayland_dep,
 ]
 
 # The embedded icons (`data/icons/`, shared with the Rust host), compiled into the library. A new

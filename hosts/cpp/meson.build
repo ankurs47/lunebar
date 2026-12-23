@@ -471,6 +471,7 @@ if get_option('tests')
             '--allow-system', 'gdk',
             '--allow-system', 'pango',
             '--allow-system', 'sigc++',
+            '--allow-system', 'wayland-client',
             meson.current_source_dir() / 'include/lunebar/ui',
             meson.current_source_dir() / 'ui/src',
         ],

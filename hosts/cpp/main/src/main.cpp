@@ -69,7 +69,8 @@ int run_test(const std::filesystem::path& file, std::optional<std::string> user_
     Environment environment({.http_cache = std::nullopt,
                              .keyring = false,
                              .user_gtk_theme = std::move(user_gtk_theme),
-                             .icon_in_theme = {}});
+                             .icon_in_theme = {},
+                             .connectors = {}});
     auto loop = Glib::MainLoop::create();
     std::optional<int> status;
     const ProcessFacts facts{

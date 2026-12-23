@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <deque>
+#include <set>
 #include <sstream>
 #include <string>
 #include <unistd.h>
@@ -67,6 +68,8 @@ struct Fixture : app::ConfigObserver {
     std::vector<std::weak_ptr<Bridge>> bridges;
     bool quit = false;
     bool fail_to_start = false;
+    /// The outputs the compositor says show a fullscreen window.
+    std::set<std::string> fullscreen;
     std::unique_ptr<App> app;
 
     void config_ran(bool notify_errors, const std::optional<std::string>& error) override {
@@ -134,6 +137,7 @@ struct Fixture : app::ConfigObserver {
             .make_bridge = [this](auto fns) { return make_bridge(std::move(fns)); },
             .observer = *this,
             .quit = [this] { quit = true; },
+            .fullscreen_outputs = [this] { return fullscreen; },
         });
     }
 
@@ -508,4 +512,26 @@ TEST_CASE("a cancelled command stops waiting for a reload", "[app][commands]") {
     c.f.scheduler.run_until_idle();
     CHECK(asked->cancelled);
     c.commands.reloaded({});
+}
+
+TEST_CASE("a bar that hides on fullscreen is hidden while its output shows one", "[app]") {
+    Fixture f;
+    f.boots.emplace_back(
+        "__host.set_dispatch((id, kind, payload) => {\n"
+        "  if (kind === 'outputs') __host.set_bars(payload.map(o => ({ key: "
+        "`main@${o.connector}`,\n"
+        "    output: o.connector, window: { name: 'main', height: 30, hide_on_fullscreen: true } "
+        "})));\n"
+        "  if (kind === 'hidden') __host.record(`hidden=${payload.join(',')}`);\n"
+        "});\n__host.place_bars(1);\n" +
+        loaded());
+    f.app->start_first_runtime();
+    const auto windows = f.app->windows().open_windows();
+    REQUIRE_FALSE(windows.empty());
+    f.fullscreen = {windows.front().output};
+    f.app->show_bars();
+    CHECK(f.records.back() == "hidden=" + windows.front().key);
+    f.fullscreen.clear();
+    f.app->show_bars();
+    CHECK(f.records.back() == "hidden=");
 }

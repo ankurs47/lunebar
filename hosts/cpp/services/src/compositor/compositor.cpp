@@ -3,6 +3,10 @@
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/task.hpp"
+#include "lunebar/services/compositor/generic/generic.hpp"
+#include "lunebar/services/compositor/hyprland/hyprland.hpp"
+#include "lunebar/services/compositor/niri/niri.hpp"
+#include "lunebar/services/compositor/sway/sway.hpp"
 
 #include <algorithm>
 #include <array>
@@ -33,6 +37,30 @@ std::string choose(const core::Environment& environment) {
     const auto* const found = std::ranges::find_if(
         by_socket, [&](const auto& entry) { return environment(entry.first).has_value(); });
     return found != by_socket.end() ? std::string(found->second) : "generic";
+}
+
+std::shared_ptr<Compositor> make_compositor(std::string_view name,
+                                            const core::Environment& environment,
+                                            core::Scheduler& scheduler,
+                                            core::SocketConnector& connector,
+                                            generic::ConnectorsSource connectors) {
+    auto generic = std::make_shared<generic::Generic>(scheduler, std::move(connectors));
+    std::shared_ptr<Backend> backend;
+    if (name == "hyprland") {
+        backend = std::make_shared<hyprland::Hyprland>(scheduler, connector,
+                                                       environment("XDG_RUNTIME_DIR"),
+                                                       environment("HYPRLAND_INSTANCE_SIGNATURE"));
+    } else if (name == "niri") {
+        backend = std::make_shared<niri::Niri>(scheduler, connector, environment("NIRI_SOCKET"));
+    } else if (name == "sway") {
+        backend = std::make_shared<sway::Sway>(scheduler, connector, environment("SWAYSOCK"));
+    } else {
+        if (name != "generic") {
+            core::log_info("compositor", "no {} backend yet; using generic", name);
+        }
+        return std::make_shared<Compositor>(std::move(generic));
+    }
+    return std::make_shared<Compositor>(std::move(backend), std::move(generic));
 }
 
 Caps caps_from_globals(const platform::wayland::Globals& globals) {
