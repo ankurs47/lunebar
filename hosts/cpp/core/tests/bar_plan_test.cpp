@@ -40,6 +40,19 @@ TEST_CASE("a window moved to another output is replaced", "[core][bars]") {
     CHECK(plan.create == std::vector<Placement>{there});
 }
 
+TEST_CASE("a key wanted twice is judged by its first placement alone", "[core][bars]") {
+    const auto short_bar = placement("main@DP-1", "DP-1", 30);
+    const auto tall_bar = placement("main@DP-1", "DP-1", 40);
+    // The open 40 px window matches the second placement, but a fresh start would build the first.
+    const auto plan = plan_windows({open(tall_bar)}, {short_bar, tall_bar});
+    CHECK(plan.keep.empty());
+    CHECK(plan.remove == std::vector<std::string>{"main@DP-1"});
+    CHECK(plan.create == std::vector<Placement>{short_bar});
+    // And the one that does match the first is kept.
+    CHECK(plan_windows({open(short_bar)}, {short_bar, tall_bar}).keep ==
+          std::vector<std::string>{"main@DP-1"});
+}
+
 TEST_CASE("a key wanted twice is created once", "[core][bars]") {
     const auto first = placement("main@DP-1", "DP-1", 30);
     const auto again = placement("main@DP-1", "DP-1", 40);
