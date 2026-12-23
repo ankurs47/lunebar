@@ -21,8 +21,8 @@ auto finite_values(std::span<const double> values) {
 
 std::optional<Plot> Plot::make(std::span<const double> values, double min, double max,
                                bool from_zero, float width, float height) {
-    // Not `width <= 0`: a NaN or infinite box compares false and would reach the points.
-    if (!(std::isfinite(width) && std::isfinite(height) && width > 0 && height > 0)) {
+    // `width <= 0` alone is false for NaN: a non-finite box would reach the points.
+    if (!std::isfinite(width) || !std::isfinite(height) || width <= 0 || height <= 0) {
         return std::nullopt;
     }
     // A filter view is not const-iterable.

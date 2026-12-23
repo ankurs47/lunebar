@@ -2,6 +2,7 @@
 #include "lunebar/core/bar_plan.hpp"
 #include "lunebar/ui/bars.hpp"
 #include "lunebar/ui/property_binder.hpp"
+#include "lunebar/ui/weak_ref.hpp"
 #include "lunebar/ui/widgets.hpp"
 
 #include <glibmm/main.h>
@@ -67,6 +68,23 @@ TEST_CASE("a graph is a LunebarGraph whose properties take plain values", "[ui][
     CHECK(std::isnan(*props.get(object, "max").as_f64()));
 }
 
+TEST_CASE("a graph and its reference node are freed with its last reference", "[ui][graph]") {
+    auto graph = ui::make_widget("graph");
+    binder().set(G_OBJECT(graph->gobj()), "values", numbers({1, 2, 3}));
+    const ui::WeakRef weak(*graph);
+    GWeakRef node;
+    g_weak_ref_init(&node, gtk_widget_get_first_child(GTK_WIDGET(graph->gobj())));
+    REQUIRE(!weak.expired());
+    graph.reset();
+    CHECK(weak.expired());
+    gpointer left = g_weak_ref_get(&node);
+    CHECK(left == nullptr);
+    if (left != nullptr) {
+        g_object_unref(left);
+    }
+    g_weak_ref_clear(&node);
+}
+
 TEST_CASE("a graph's values must be a list of numbers, and its kind a known one", "[ui][graph]") {
     const auto graph = ui::make_widget("graph");
     auto* const object = G_OBJECT(graph->gobj());
@@ -103,35 +121,75 @@ TEST_CASE("a graph draws every kind, with and without values, in a shown window"
     window.destroy();
 }
 
-TEST_CASE("an entry asks its bar for keys only while it shows in a dropdown", "[ui][entry]") {
-    core::Placement placement;
-    placement.key = "main@x";
-    placement.window.name = "main";
-    const auto outputs = ui::describe_outputs();
-    REQUIRE_FALSE(outputs.items().empty());
-    const std::string connector(*outputs.items()[0].get("connector").as_str());
-    placement.output = connector;
-    ui::BarWindow bar(nullptr, placement, ui::find_monitor(connector));
-    const auto anchor = ui::make_widget("box");
-    bar.set_content(anchor.operator->());
-    bar.show(true);
-    settle();
-    CHECK(ui::keyboard_mode_name(bar.window()) == "none");
+// A shown bar whose content is a box to hang dropdowns on.
+struct ShownBar {
+    static core::Placement placement() {
+        core::Placement placement;
+        placement.key = "main@x";
+        placement.window.name = "main";
+        const auto outputs = ui::describe_outputs();
+        REQUIRE_FALSE(outputs.items().empty());
+        placement.output = std::string(*outputs.items()[0].get("connector").as_str());
+        return placement;
+    }
 
+    ShownBar() : bar(nullptr, placement(), ui::find_monitor(placement().output)) {
+        bar.set_content(anchor.operator->());
+        bar.show(true);
+        settle();
+    }
+    ~ShownBar() { bar.set_content(nullptr); }
+
+    ShownBar(const ShownBar&) = delete;
+    ShownBar& operator=(const ShownBar&) = delete;
+
+    [[nodiscard]] std::string_view keyboard_mode() { return ui::keyboard_mode_name(bar.window()); }
+
+    ui::BarWindow bar;
+    Glib::RefPtr<Gtk::Widget> anchor = ui::make_widget("box");
+};
+
+TEST_CASE("an entry asks its bar for keys only while it shows in a dropdown", "[ui][entry]") {
+    ShownBar shown;
+    CHECK(shown.keyboard_mode() == "none");
     for (const bool takes_keys : {false, true}) {
         const auto entry = ui::make_widget("entry", takes_keys);
         CHECK(std::string(G_OBJECT_TYPE_NAME(entry->gobj())) == "GtkEntry");
         const auto popover = ui::make_widget("popover");
         auto& dropdown = dynamic_cast<Gtk::Popover&>(*popover);
         dropdown.set_child(*entry);
-        ui::place(*anchor, *popover, nullptr);
+        ui::place(*shown.anchor, *popover, nullptr);
         dropdown.popup();
         settle();
-        CHECK(ui::keyboard_mode_name(bar.window()) == (takes_keys ? "on_demand" : "none"));
+        CHECK(shown.keyboard_mode() == (takes_keys ? "on_demand" : "none"));
         dropdown.popdown();
         settle();
-        CHECK(ui::keyboard_mode_name(bar.window()) == "none");
+        CHECK(shown.keyboard_mode() == "none");
         dropdown.unparent();
     }
-    bar.set_content(nullptr);
+}
+
+TEST_CASE("hiding one of two entries in an open dropdown keeps the keys", "[ui][entry]") {
+    ShownBar shown;
+    const auto first = ui::make_widget("entry", true);
+    const auto second = ui::make_widget("entry", true);
+    const auto page = ui::make_widget("box");
+    ui::place(*page, *first, nullptr);
+    ui::place(*page, *second, first.operator->());
+    const auto popover = ui::make_widget("popover");
+    auto& dropdown = dynamic_cast<Gtk::Popover&>(*popover);
+    dropdown.set_child(*page);
+    ui::place(*shown.anchor, *popover, nullptr);
+    dropdown.popup();
+    settle();
+    CHECK(shown.keyboard_mode() == "on_demand");
+    // Another page shows: one entry goes while the other stays.
+    second->set_visible(false);
+    settle();
+    CHECK(shown.keyboard_mode() == "on_demand");
+    first->set_visible(false);
+    settle();
+    CHECK(shown.keyboard_mode() == "none");
+    dropdown.popdown();
+    dropdown.unparent();
 }
