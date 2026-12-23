@@ -2,7 +2,7 @@
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/ui/styles.hpp"
 
-#include <gtk/gtk.h>
+#include <gtkmm/label.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -44,12 +44,9 @@ struct TempDir {
 
 // The red channel (0-255) a widget with the CSS class gets: which sheet won.
 int red_of(const char* css_class) {
-    GtkWidget* label = g_object_ref_sink(gtk_label_new("x"));
-    gtk_widget_add_css_class(label, css_class);
-    GdkRGBA color;
-    gtk_widget_get_color(label, &color);
-    g_object_unref(label);
-    return static_cast<int>(std::lround(color.red * 255.0F));
+    Gtk::Label label("x");
+    label.add_css_class(css_class);
+    return static_cast<int>(std::lround(label.get_color().get_red() * 255.0F));
 }
 
 struct Fixture {
@@ -59,7 +56,7 @@ struct Fixture {
 
     std::unique_ptr<ui::Styles> make() {
         return std::make_unique<ui::Styles>(
-            gdk_display_get_default(), dir.path, kEmbedded, watcher,
+            Gdk::Display::get_default(), dir.path, kEmbedded, watcher,
             [this](const std::vector<std::string>& errors) { reports.push_back(errors); });
     }
 };
