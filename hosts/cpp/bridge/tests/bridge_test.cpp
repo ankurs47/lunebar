@@ -618,6 +618,8 @@ TEST_CASE("a websocket reports ready, each message with its id, and its end", "[
     CHECK(opened.protocols == std::vector<std::string>{"v1"});
     CHECK(opened.max_message_bytes == 4096);
     f.websockets.ready();
+    // Named as the Rust host and `handle_counts()` in JS name it.
+    CHECK(f.counts() == "websockets=1 ");
     f.websockets.message(R"({"id": 7, "ok": true})");
     f.websockets.message(R"({"id": "abc"})");
     f.websockets.message("plain");
@@ -630,7 +632,7 @@ TEST_CASE("a websocket reports ready, each message with its id, and its end", "[
                            R"(ended:{"error":"closed with 1006"})",
                        });
     f.scheduler.run_until_idle();
-    CHECK(f.counts().find("streams") == std::string::npos);
+    CHECK(f.counts().empty());
 }
 
 TEST_CASE("a websocket sends what JS writes, and a failed open is forgotten", "[io]") {
@@ -647,7 +649,7 @@ TEST_CASE("a websocket that fails to open is forgotten", "[io]") {
     f.websockets.ready("handshake failed");
     CHECK_THAT(f.records.back(), Catch::Matchers::ContainsSubstring("handshake failed"));
     f.scheduler.run_until_idle();
-    CHECK(f.counts().find("streams") == std::string::npos);
+    CHECK(f.counts().empty());
 }
 
 TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {

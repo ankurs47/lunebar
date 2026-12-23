@@ -79,7 +79,7 @@ public:
     explicit WebSocketResource(std::unique_ptr<core::WebSocketConnection> connection) noexcept
         : connection_(std::move(connection)) {}
 
-    [[nodiscard]] std::string_view kind() const noexcept override { return "streams"; }
+    [[nodiscard]] std::string_view kind() const noexcept override { return "websockets"; }
 
     void send(std::string_view text) { connection_->send(text); }
 

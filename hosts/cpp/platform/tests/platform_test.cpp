@@ -18,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -926,7 +927,7 @@ public:
         soup_server_add_handler(server_, "/limited", &LocalServer::limited, nullptr, nullptr);
         soup_server_add_handler(server_, "/stall", &LocalServer::stall, nullptr, nullptr);
         soup_server_add_websocket_handler(server_, "/ws", nullptr, nullptr, &LocalServer::socket,
-                                          nullptr, nullptr);
+                                          this, nullptr);
         GError* error = nullptr;
         REQUIRE(soup_server_listen_local(server_, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, &error));
         GSList* uris = soup_server_get_uris(server_);
@@ -935,6 +936,16 @@ public:
     }
     ~LocalServer() {
         soup_server_disconnect(server_);
+        // Peers whose clients have not closed yet: `soup_server_disconnect` leaves an upgraded
+        // connection alone, so each is closed and released here, not left for a "closed" that may
+        // not come before the test ends.
+        for (auto* peer : peers_) {
+            g_signal_handlers_disconnect_by_data(peer, this);
+            if (soup_websocket_connection_get_state(peer) == SOUP_WEBSOCKET_STATE_OPEN) {
+                soup_websocket_connection_close(peer, 1000, nullptr);
+            }
+            g_object_unref(peer);
+        }
         g_object_unref(server_);
     }
     LocalServer(const LocalServer&) = delete;
@@ -965,8 +976,9 @@ private:
     }
     // Echoes each message; `bye` closes normally.
     static void socket(SoupServer*, SoupServerMessage*, const char*,
-                       SoupWebsocketConnection* connection, gpointer) {
-        g_object_ref(connection);
+                       SoupWebsocketConnection* connection, gpointer self) {
+        static_cast<LocalServer*>(self)->peers_.push_back(
+            SOUP_WEBSOCKET_CONNECTION(g_object_ref(connection)));
         g_signal_connect(
             connection, "message",
             G_CALLBACK(+[](SoupWebsocketConnection* peer, gint, GBytes* bytes, gpointer) {
@@ -981,9 +993,15 @@ private:
             }),
             nullptr);
         g_signal_connect(
-            connection, "closed",
-            G_CALLBACK(+[](SoupWebsocketConnection* peer, gpointer) { g_object_unref(peer); }),
-            nullptr);
+            connection, "closed", G_CALLBACK(+[](SoupWebsocketConnection* peer, gpointer self) {
+                // Releases the reference taken above, once.
+                auto& peers = static_cast<LocalServer*>(self)->peers_;
+                if (const auto found = std::ranges::find(peers, peer); found != peers.end()) {
+                    peers.erase(found);
+                    g_object_unref(peer);
+                }
+            }),
+            self);
     }
 
     static void stall(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer) {
@@ -992,6 +1010,7 @@ private:
 
     SoupServer* server_;
     guint port_ = 0;
+    std::vector<SoupWebsocketConnection*> peers_; // each holds a reference, until it closes
 };
 
 struct Sent {
@@ -1148,6 +1167,37 @@ TEST_CASE("a websocket keeps a NUL in a message, and closes on one over its limi
     CHECK(socket.messages.size() == 1);
     // Let the server side see the close too, or its connection is still held at exit.
     loop.pump_for(100ms);
+}
+
+TEST_CASE("a websocket handler can free its own connection", "[platform][websocket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient http(sched, "lunebar-test", std::nullopt);
+    platform::SoupWebSocketClient client(sched, http);
+    LocalServer server;
+
+    // What JS does when a message makes it close the socket: the connection, and with it the
+    // callbacks being run, are freed from inside the callback.
+    std::unique_ptr<core::WebSocketConnection> connection;
+    std::optional<std::optional<std::string>> ready;
+    int messages = 0;
+    std::string padding(1000, 'x'); // the closure's own storage: a freed one would be visible
+    connection = client.connect(
+        {.url = ws_url(server, "/ws"), .headers = {}, .protocols = {}, .max_message_bytes = 1024},
+        {.on_ready = [&ready](std::optional<std::string> error) { ready = std::move(error); },
+         .on_message =
+             [&connection, &messages, padding](std::string) {
+                 connection.reset();
+                 ++messages;
+                 CHECK(padding.size() == 1000);
+             },
+         .on_end = [](std::optional<std::string>) {}});
+    REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
+    connection->send("hello");
+    REQUIRE(loop.pump([&messages] { return messages > 0; }));
+    CHECK(connection == nullptr);
+    loop.pump_for(100ms);
+    CHECK(messages == 1);
 }
 
 TEST_CASE("a websocket that cannot connect says why, and a destroyed one reports nothing",

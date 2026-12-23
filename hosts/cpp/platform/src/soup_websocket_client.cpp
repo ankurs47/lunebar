@@ -102,6 +102,9 @@ struct Session : std::enable_shared_from_this<Session> {
 
     static void on_message(SoupWebsocketConnection*, gint type, GBytes* bytes, gpointer self) {
         auto& session = *static_cast<Session*>(self);
+        // A handler can free the connection (`ws.close()`, an owner disposed) from inside this
+        // call; the session, and the callbacks running, stay until it returns.
+        const auto keep = session.shared_from_this();
         gsize size = 0;
         const auto* data = static_cast<const char*>(g_bytes_get_data(bytes, &size));
         if (type != SOUP_WEBSOCKET_DATA_TEXT) {
@@ -121,6 +124,7 @@ struct Session : std::enable_shared_from_this<Session> {
         if (session.ended) {
             return;
         }
+        const auto keep = session.shared_from_this(); // as in `on_message`
         session.ended = true;
         std::optional<std::string> reason;
         if (!session.last_error.empty()) {
