@@ -20,6 +20,12 @@ std::shared_ptr<Feeds> Feeds::for_table(core::Scheduler& scheduler,
             names.push_back(field.feed);
         }
     }
+    // A hold (`svc.<name>.hold('live')`) is a feed with no fields.
+    for (const auto hold : table.holds) {
+        if (!std::ranges::contains(names, hold)) {
+            names.push_back(hold);
+        }
+    }
     return make(scheduler, names);
 }
 

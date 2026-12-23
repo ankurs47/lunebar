@@ -3,6 +3,7 @@
 # interfaces. No layer check: it is allowed to reach every layer.
 main_sources = files(
     'src/battery_fake.cpp',
+    'src/brightness_fake.cpp',
     'src/environment.cpp',
     'src/fake_bus.cpp',
     'src/fake_http.cpp',

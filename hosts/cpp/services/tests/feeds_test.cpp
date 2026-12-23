@@ -105,3 +105,11 @@ TEST_CASE("a listener may acquire a feed while it hears one start", "[services][
     const auto first = feeds->acquire("a");
     CHECK(feeds->running("b"));
 }
+
+TEST_CASE("a table's holds are feeds of their own", "[services][feeds]") {
+    testing::FakeScheduler scheduler;
+    const auto feeds = Feeds::for_table(scheduler, contract::services::tables::kBrightness);
+    CHECK(feeds->acquire("levels"));
+    CHECK(feeds->acquire("live"));
+    CHECK_FALSE(feeds->acquire("fast"));
+}
