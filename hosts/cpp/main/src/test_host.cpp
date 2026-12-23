@@ -41,8 +41,8 @@ core::AppEntry app_entry(const Value& value) {
         return std::string(value.get(key).as_str().value_or(""));
     };
     const auto optional_text = [&](std::string_view key) -> std::optional<std::string> {
-        if (const auto text = value.get(key).as_str()) {
-            return std::string(*text);
+        if (const auto found = value.get(key).as_str()) {
+            return std::string(*found);
         }
         return std::nullopt;
     };
