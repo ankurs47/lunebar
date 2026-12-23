@@ -18,6 +18,8 @@ platform_sources = files(
     'src/libsecret_keyring.cpp',
     'src/posix_secret_files.cpp',
     'src/log_sink.cpp',
+    'src/pulse/connection.cpp',
+    'src/pulse/convert.cpp',
     'src/soup_http_client.cpp',
     'src/soup_message.cpp',
     'src/soup_websocket_client.cpp',
@@ -33,10 +35,24 @@ soup_dep = dependency('libsoup-3.0', include_type: 'system')
 
 secret_dep = dependency('libsecret-1', include_type: 'system')
 
+# svc.audio: libpulse on GLib's main loop. PipeWire's pulse server speaks it too.
+pulse_dep = dependency('libpulse', include_type: 'system')
+pulse_glib_dep = dependency('libpulse-mainloop-glib', include_type: 'system')
+
 # D-Bus values cross to JS as JSON, in both directions.
 json_dep = dependency('nlohmann_json', include_type: 'system', default_options: wrap_opts)
 
-platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep, soup_dep, secret_dep, json_dep]
+platform_deps = [
+    core_dep,
+    glibmm_dep,
+    giomm_dep,
+    sigc_dep,
+    soup_dep,
+    secret_dep,
+    pulse_dep,
+    pulse_glib_dep,
+    json_dep,
+]
 
 platform_lib = static_library(
     'lunebar_platform',
