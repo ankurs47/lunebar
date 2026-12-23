@@ -1,11 +1,7 @@
-#include "lunebar/core/task.hpp"
-#include "lunebar/platform/dbus/call.hpp"
 #include "lunebar/platform/dbus/names.hpp"
 #include "lunebar/platform/dbus/watched_proxy.hpp"
-#include "lunebar/platform/glib_scheduler.hpp"
 
-#include "private_bus.hpp"
-#include "test_context.hpp"
+#include "dbus_world.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -21,43 +17,8 @@ using testing::kPath;
 
 namespace {
 
-Object test_object() {
-    return {.name = kName, .path = kPath, .iface = kName};
-}
-
-template <typename T> struct Outcome {
-    std::optional<T> value;
-    std::optional<core::Error> error;
-    bool done = false;
-};
-
-/// Runs `task` on `scope`, recording how it ended.
-template <typename T> void run(core::TaskScope& scope, Outcome<T>& outcome, core::Task<T> task) {
-    scope.spawn(
-        [](core::Task<T> work, Outcome<T>& out) -> core::Task<void> {
-            try {
-                out.value = co_await std::move(work);
-            } catch (const core::Error& error) {
-                out.error = error;
-            }
-            out.done = true;
-        },
-        std::move(task), outcome);
-}
-
-struct World {
-    testing::TestContext loop;
-    platform::GlibScheduler scheduler{loop.get()};
-    core::TaskScope scope;
-    std::optional<testing::PrivateBus> bus = testing::PrivateBus::start();
-
-    template <typename T> Outcome<T> wait(core::Task<T> task) {
-        Outcome<T> outcome;
-        run(scope, outcome, std::move(task));
-        REQUIRE(loop.pump([&] { return outcome.done; }, 5s));
-        return outcome;
-    }
-};
+using testing::test_object;
+using testing::World;
 
 Glib::VariantContainerBase ints(std::int32_t a, std::int32_t b) {
     return Glib::VariantContainerBase::create_tuple(
@@ -152,7 +113,7 @@ TEST_CASE("a proxy has the properties and the call timeout", "[platform][dbus]")
         make_proxy(w.scheduler, Bus::given(w.bus->connect()), test_object(), w.scope.stop_token()));
     REQUIRE(made.value);
     const auto& proxy = *made.value;
-    const auto count = cached_property(proxy, "Count");
+    const auto count = cached_property(*proxy, "Count");
     REQUIRE(count);
     CHECK(Glib::VariantBase::cast_dynamic<Glib::Variant<std::uint32_t>>(count).get() == 3);
     CHECK(proxy->get_default_timeout() == 5000);

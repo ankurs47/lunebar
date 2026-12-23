@@ -227,6 +227,7 @@ if get_option('tests')
     platform_test_exe = executable(
         'platform_test',
         'platform/tests/platform_test.cpp',
+        'platform/tests/dbus_host_test.cpp',
         'platform/tests/dbus_test.cpp',
         'platform/tests/dbus_variant_test.cpp',
         'platform/tests/private_bus.cpp',

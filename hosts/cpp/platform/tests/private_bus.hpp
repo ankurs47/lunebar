@@ -17,6 +17,8 @@ namespace lunebar::testing {
 
 inline constexpr auto kName = "org.lunebar.Test";
 inline constexpr auto kPath = "/org/lunebar/Test";
+/// Where its `ObjectManager` is: `kPath` is the one object under it.
+inline constexpr auto kManagerPath = "/org/lunebar";
 
 /// A `dbus-daemon` of its own, which stands in for the system and the session bus. None where
 /// there is no `dbus-daemon`: the test skips.
@@ -61,7 +63,9 @@ public:
 private:
     platform::dbus::Connection connection_;
     std::unique_ptr<Gio::DBus::InterfaceVTable> vtable_;
+    std::unique_ptr<Gio::DBus::InterfaceVTable> manager_vtable_;
     unsigned registration_ = 0;
+    unsigned manager_registration_ = 0;
     std::shared_ptr<std::uint32_t> count_ = std::make_shared<std::uint32_t>(0);
     std::optional<platform::dbus::NameOwner> name_;
 };

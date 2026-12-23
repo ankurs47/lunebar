@@ -29,7 +29,14 @@ constexpr auto kXml = R"(<node>
     <property name="Count" type="u" access="readwrite"/>
     <property name="Name" type="s" access="read"/>
   </interface>
+  <interface name="org.freedesktop.DBus.ObjectManager">
+    <method name="GetManagedObjects"><arg type="a{oa{sa{sv}}}" direction="out"/></method>
+    <signal name="InterfacesAdded"><arg type="o"/><arg type="a{sa{sv}}"/></signal>
+    <signal name="InterfacesRemoved"><arg type="o"/><arg type="as"/></signal>
+  </interface>
 </node>)";
+
+constexpr auto kManager = "org.freedesktop.DBus.ObjectManager";
 
 constexpr auto kProperties = "org.freedesktop.DBus.Properties";
 
@@ -139,10 +146,22 @@ FakeService::FakeService(platform::dbus::Connection connection)
             return true;
         });
     registration_ = connection_->register_object(kPath, node->lookup_interface(kName), *vtable_);
+    manager_vtable_ = std::make_unique<Gio::DBus::InterfaceVTable>(
+        [count](const platform::dbus::Connection&, const Glib::ustring&, const Glib::ustring&,
+                const Glib::ustring&, const Glib::ustring&, const Glib::VariantContainerBase&,
+                const Glib::RefPtr<Gio::DBus::MethodInvocation>& invocation) {
+            // The one object, with its properties.
+            auto* const objects = g_variant_new_parsed(
+                "({%o: {%s: {'Count': <%u>, 'Name': <'test'>}}},)", kPath, kName, *count);
+            invocation->return_value(Glib::VariantContainerBase(objects, false));
+        });
+    manager_registration_ = connection_->register_object(
+        kManagerPath, node->lookup_interface(kManager), *manager_vtable_);
 }
 
 FakeService::~FakeService() {
     name_.reset();
+    connection_->unregister_object(manager_registration_);
     connection_->unregister_object(registration_);
 }
 
