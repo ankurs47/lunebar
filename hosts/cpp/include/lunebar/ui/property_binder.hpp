@@ -13,10 +13,6 @@ typedef struct _GtkWidget GtkWidget;
 
 namespace lunebar::ui {
 
-/// Reads and writes GObject properties by name as plain values, for the JS layer's widget props:
-/// enums go by nick (`-` written `_`), every value is checked against the property's type and
-/// range, and a dotted name reaches into an object property (`adjustment.value` on a scale). A
-/// value that does not fit is a `HostError::invalid`, never a GLib critical.
 /// A property and the object that holds it. `keep` owns the holder when it was reached through a
 /// property, whose getter may have made it just now; hold the result while using `holder`.
 struct LocatedProperty {
@@ -25,6 +21,10 @@ struct LocatedProperty {
     std::shared_ptr<GObject> keep;
 };
 
+/// Reads and writes GObject properties by name as plain values, for the JS layer's widget props:
+/// enums go by nick (`-` written `_`), every value is checked against the property's type and
+/// range, and a dotted name reaches into an object property (`adjustment.value` on a scale). A
+/// value that does not fit is a `HostError::invalid`, never a GLib critical.
 class PropertyBinder {
 public:
     /// The widget JS holds under `id`; throws `HostError::invalid` when there is none.
