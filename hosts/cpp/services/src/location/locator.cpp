@@ -223,7 +223,7 @@ void Locator::publish(Snapshot snapshot) {
     if (snapshot == snapshot_) {
         return;
     }
-    snapshot_ = std::move(snapshot);
+    snapshot_ = snapshot;
     notifier_.notify();
 }
 
