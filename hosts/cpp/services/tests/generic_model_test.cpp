@@ -21,7 +21,7 @@ Connectors connectors() {
 // Two outputs (ids 10, 11), each with a group (1, 2); workspaces 3..=5.
 Workspaces two_outputs() {
     Workspaces workspaces;
-    for (const auto [group, output] : {std::pair{1U, 10U}, std::pair{2U, 11U}}) {
+    for (const auto& [group, output] : {std::pair{1U, 10U}, std::pair{2U, 11U}}) {
         workspaces.group_created(group);
         workspaces.group_output(group, output, true);
     }
