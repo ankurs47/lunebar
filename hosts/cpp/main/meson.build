@@ -2,6 +2,7 @@
 # `engine`, the embedded `builtins`) and hands it to the layers above, which only see `core`'s
 # interfaces. No layer check: it is allowed to reach every layer.
 main_sources = files(
+    'src/battery_fake.cpp',
     'src/environment.cpp',
     'src/fake_bus.cpp',
     'src/fake_http.cpp',
