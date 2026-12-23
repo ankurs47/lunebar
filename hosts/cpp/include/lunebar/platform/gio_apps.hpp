@@ -41,6 +41,8 @@ public:
     AppChangeWatcher& operator=(const AppChangeWatcher&) = delete;
 
 private:
+    // Before `connection_`: the slot calls it, and is disconnected before it goes.
+    std::move_only_function<void()> on_change_;
     Glib::RefPtr<Gio::AppInfoMonitor> monitor_;
     sigc::connection connection_;
 };
