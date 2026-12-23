@@ -9,6 +9,7 @@
 #include "lunebar/testing/fake_scheduler.hpp"
 #include "lunebar/testing/fake_secret_files.hpp"
 #include "lunebar/testing/fake_socket_connector.hpp"
+#include "lunebar/testing/fake_websocket_client.hpp"
 
 #include "../src/time_handlers.hpp"
 
@@ -105,6 +106,15 @@ constexpr contract::EmbeddedFile kFiles[] = {
                           "const token = __host.token();\n"
                           "__host.secret('filed', token, 1);\n"
                           "__host.secret('loose', token, 2);\n"},
+    {"t/websocket.js",
+     "__host.set_dispatch((id, kind, payload) => "
+     "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+     "globalThis.ws = __host.websocket('wss://x.test/s', { A: 'b' }, ['v1'], 4096, 'id', 1);\n"},
+    {"t/websocket_write.js",
+     "__host.set_dispatch((id, kind, payload) => "
+     "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+     "globalThis.ws = __host.websocket('wss://x.test/s', {}, [], 4096, 'id', 1);\n"},
+    {"t/websocket_send.js", "__host.write(globalThis.ws, 'hi');\n"},
     {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                          "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
     {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
@@ -230,6 +240,7 @@ struct Fixture {
     testing::FakeFileWatcher watcher;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
+    testing::FakeWebSocketClient websockets;
     testing::FakeKeyring keyring;
     testing::FakeSecretFiles secret_files;
     std::ostringstream out;
@@ -246,6 +257,7 @@ struct Fixture {
             .watcher = watcher,
             .sockets = sockets,
             .http = http,
+            .websockets = websockets,
             .keyring = &keyring,
             .secret_files = secret_files,
             .info = {.version = "1.2.3",
@@ -594,6 +606,50 @@ TEST_CASE("secret falls back to a file without its last line break, and a refuse
     std::ranges::sort(f.records);
     CHECK(f.records[0] == R"(1:ok:"from-file")");
     CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("is readable by others"));
+}
+
+TEST_CASE("a websocket reports ready, each message with its id, and its end", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/websocket.js");
+    REQUIRE(f.websockets.open().size() == 1);
+    const auto opened = f.websockets.open().front();
+    CHECK(opened.url == "wss://x.test/s");
+    CHECK(opened.headers == std::vector<std::pair<std::string, std::string>>{{"A", "b"}});
+    CHECK(opened.protocols == std::vector<std::string>{"v1"});
+    CHECK(opened.max_message_bytes == 4096);
+    f.websockets.ready();
+    // Named as the Rust host and `handle_counts()` in JS name it.
+    CHECK(f.counts() == "websockets=1 ");
+    f.websockets.message(R"({"id": 7, "ok": true})");
+    f.websockets.message(R"({"id": "abc"})");
+    f.websockets.message("plain");
+    f.websockets.end("closed with 1006");
+    CHECK(f.records == std::vector<std::string>{
+                           "ready:null",
+                           R"(message:{"text":"{\"id\": 7, \"ok\": true}","id":7})",
+                           R"(message:{"text":"{\"id\": \"abc\"}","id":"abc"})",
+                           R"(message:{"text":"plain","id":null})",
+                           R"(ended:{"error":"closed with 1006"})",
+                       });
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().empty());
+}
+
+TEST_CASE("a websocket sends what JS writes, and a failed open is forgotten", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/websocket_write.js");
+    f.websockets.ready();
+    f.import_ok("lunebar:/t/websocket_send.js");
+    CHECK(f.websockets.sent() == std::vector<std::string>{"hi"});
+}
+
+TEST_CASE("a websocket that fails to open is forgotten", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/websocket_write.js");
+    f.websockets.ready("handshake failed");
+    CHECK_THAT(f.records.back(), Catch::Matchers::ContainsSubstring("handshake failed"));
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().empty());
 }
 
 TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {

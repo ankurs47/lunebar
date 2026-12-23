@@ -1,6 +1,7 @@
 #include "io_handlers.hpp"
 
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/core/frame_id.hpp"
 #include "lunebar/core/http.hpp"
 #include "lunebar/core/lines.hpp"
 #include "lunebar/core/text.hpp"
@@ -18,10 +19,6 @@ using contract::Value;
 using contract::bindings::EventEmitter;
 
 namespace {
-
-[[noreturn]] void not_built(std::string_view what) {
-    throw HostError::failed(std::format("{} is not built yet", what));
-}
 
 /// What a reduction made, or why it could not.
 using Reduced = std::expected<std::string, lunebar::pick::Failure>;
@@ -66,6 +63,8 @@ Value IoHandlers::write(std::uint32_t stream, std::string text) {
         process->write(text);
     } else if (auto* socket = bridge_.handles().get_as<SocketResource>(stream)) {
         socket->write(text);
+    } else if (auto* websocket = bridge_.handles().get_as<WebSocketResource>(stream)) {
+        websocket->send(text);
     } else {
         throw HostError::failed("the stream is closed");
     }
@@ -252,10 +251,55 @@ std::unique_ptr<contract::Resource> IoHandlers::socket(std::string path, EventEm
     return std::make_unique<SocketResource>(std::move(connection), flow->freed);
 }
 
+namespace {
+
+/// What a WebSocket's reports become on their way to JS. Shared by the three callbacks.
+struct WebSocketFlow {
+    EventEmitter events;
+    std::string request_id;
+
+    void ready(const std::optional<std::string>& error) {
+        if (error) {
+            events.emit("err", contract::error_to_value(HostError::failed(*error)));
+        } else {
+            events.emit("ready", Value());
+        }
+    }
+
+    // `{ text, id }`, `id` null when there is none.
+    void message(std::string text) {
+        Value id;
+        if (const auto found = core::find_frame_id(text, request_id)) {
+            id = std::holds_alternative<double>(*found) ? Value(std::get<double>(*found))
+                                                        : Value(std::get<std::string>(*found));
+        }
+        events.emit("message",
+                    Value::object({{"text", Value(std::move(text))}, {"id", std::move(id)}}));
+    }
+
+    void end(std::optional<std::string> reason) {
+        events.emit("ended",
+                    Value::object({{"error", reason ? Value(std::move(*reason)) : Value()}}));
+    }
+};
+
+} // namespace
+
 std::unique_ptr<contract::Resource>
-IoHandlers::websocket(std::string, std::vector<std::pair<std::string, std::string>>,
-                      std::vector<std::string>, std::uint32_t, std::string, EventEmitter) {
-    not_built("websocket");
+IoHandlers::websocket(std::string url, std::vector<std::pair<std::string, std::string>> headers,
+                      std::vector<std::string> protocols, std::uint32_t max_message_bytes,
+                      std::string request_id, EventEmitter events) {
+    auto flow = std::make_shared<WebSocketFlow>(
+        WebSocketFlow{.events = std::move(events), .request_id = std::move(request_id)});
+    auto connection = bridge_.websockets().connect(
+        {.url = std::move(url),
+         .headers = std::move(headers),
+         .protocols = std::move(protocols),
+         .max_message_bytes = max_message_bytes},
+        {.on_ready = [flow](std::optional<std::string> error) { flow->ready(error); },
+         .on_message = [flow](std::string text) { flow->message(std::move(text)); },
+         .on_end = [flow](std::optional<std::string> reason) { flow->end(std::move(reason)); }});
+    return std::make_unique<WebSocketResource>(std::move(connection));
 }
 
 std::unique_ptr<contract::Resource> IoHandlers::watch_file(std::string path, EventEmitter events) {

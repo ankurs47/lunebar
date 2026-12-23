@@ -7,6 +7,7 @@
 #include "lunebar/testing/fake_scheduler.hpp"
 #include "lunebar/testing/fake_secret_files.hpp"
 #include "lunebar/testing/fake_socket_connector.hpp"
+#include "lunebar/testing/fake_websocket_client.hpp"
 
 #include "widget_resource.hpp"
 
@@ -126,6 +127,7 @@ struct Fixture {
     testing::FakeSecretFiles secret_files;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
+    testing::FakeWebSocketClient websockets;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -139,6 +141,7 @@ struct Fixture {
             .watcher = watcher,
             .sockets = sockets,
             .http = http,
+            .websockets = websockets,
             .keyring = nullptr,
             .secret_files = secret_files,
             .info = {},

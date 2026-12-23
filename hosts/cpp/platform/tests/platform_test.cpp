@@ -8,6 +8,7 @@
 #include "lunebar/platform/log_sink.hpp"
 #include "lunebar/platform/posix_secret_files.hpp"
 #include "lunebar/platform/soup_http_client.hpp"
+#include "lunebar/platform/soup_websocket_client.hpp"
 
 #include <giomm/error.h>
 #include <giomm/init.h>
@@ -17,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -924,6 +926,8 @@ public:
         soup_server_add_handler(server_, "/echo", &LocalServer::echo, nullptr, nullptr);
         soup_server_add_handler(server_, "/limited", &LocalServer::limited, nullptr, nullptr);
         soup_server_add_handler(server_, "/stall", &LocalServer::stall, nullptr, nullptr);
+        soup_server_add_websocket_handler(server_, "/ws", nullptr, nullptr, &LocalServer::socket,
+                                          this, nullptr);
         GError* error = nullptr;
         REQUIRE(soup_server_listen_local(server_, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, &error));
         GSList* uris = soup_server_get_uris(server_);
@@ -932,6 +936,16 @@ public:
     }
     ~LocalServer() {
         soup_server_disconnect(server_);
+        // Peers whose clients have not closed yet: `soup_server_disconnect` leaves an upgraded
+        // connection alone, so each is closed and released here, not left for a "closed" that may
+        // not come before the test ends.
+        for (auto* peer : peers_) {
+            g_signal_handlers_disconnect_by_data(peer, this);
+            if (soup_websocket_connection_get_state(peer) == SOUP_WEBSOCKET_STATE_OPEN) {
+                soup_websocket_connection_close(peer, 1000, nullptr);
+            }
+            g_object_unref(peer);
+        }
         g_object_unref(server_);
     }
     LocalServer(const LocalServer&) = delete;
@@ -944,11 +958,12 @@ public:
 private:
     static void echo(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer) {
         auto* request_body = soup_server_message_get_request_body(message);
+        const char* seen = soup_message_headers_get_one(
+            soup_server_message_get_request_headers(message), "X-Seen");
         const std::string reply =
             std::string(soup_server_message_get_method(message)) + " " +
             std::string(request_body->data, static_cast<size_t>(request_body->length)) + " " +
-            soup_message_headers_get_one(soup_server_message_get_request_headers(message),
-                                         "X-Seen");
+            (seen != nullptr ? seen : "");
         soup_server_message_set_response(message, "text/plain", SOUP_MEMORY_COPY, reply.data(),
                                          reply.size());
         soup_server_message_set_status(message, 200, nullptr);
@@ -959,12 +974,43 @@ private:
                                     "Retry-After", "7");
         soup_server_message_set_status(message, 503, nullptr);
     }
+    // Echoes each message; `bye` closes normally.
+    static void socket(SoupServer*, SoupServerMessage*, const char*,
+                       SoupWebsocketConnection* connection, gpointer self) {
+        static_cast<LocalServer*>(self)->peers_.push_back(
+            SOUP_WEBSOCKET_CONNECTION(g_object_ref(connection)));
+        g_signal_connect(
+            connection, "message",
+            G_CALLBACK(+[](SoupWebsocketConnection* peer, gint, GBytes* bytes, gpointer) {
+                gsize size = 0;
+                const auto* data = static_cast<const char*>(g_bytes_get_data(bytes, &size));
+                const std::string text(data, size);
+                if (text == "bye") {
+                    soup_websocket_connection_close(peer, 1000, nullptr);
+                } else {
+                    soup_websocket_connection_send_message(peer, SOUP_WEBSOCKET_DATA_TEXT, bytes);
+                }
+            }),
+            nullptr);
+        g_signal_connect(
+            connection, "closed", G_CALLBACK(+[](SoupWebsocketConnection* peer, gpointer server) {
+                // Releases the reference taken above, once.
+                auto& peers = static_cast<LocalServer*>(server)->peers_;
+                if (const auto found = std::ranges::find(peers, peer); found != peers.end()) {
+                    peers.erase(found);
+                    g_object_unref(peer);
+                }
+            }),
+            self);
+    }
+
     static void stall(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer) {
         soup_server_message_pause(message); // never answered
     }
 
     SoupServer* server_;
     guint port_ = 0;
+    std::vector<SoupWebsocketConnection*> peers_; // each holds a reference, until it closes
 };
 
 struct Sent {
@@ -1048,4 +1094,142 @@ TEST_CASE("an http client says why a request could not be made", "[platform][htt
           "timed out after 0.1 s");
     // The cancelled request's completion is still queued: run it before the context goes.
     loop.pump_for(100ms);
+}
+
+namespace {
+
+struct Socket {
+    std::optional<std::optional<std::string>> ready;
+    std::vector<std::string> messages;
+    std::optional<std::optional<std::string>> ended;
+
+    core::WebSocketCallbacks callbacks() {
+        return {.on_ready = [this](std::optional<std::string> error) { ready = std::move(error); },
+                .on_message = [this](std::string text) { messages.push_back(std::move(text)); },
+                .on_end = [this](std::optional<std::string> reason) { ended = std::move(reason); }};
+    }
+};
+
+std::string ws_url(const LocalServer& server, const std::string& path) {
+    auto url = server.url(path);
+    return "ws" + url.substr(4);
+}
+
+} // namespace
+
+TEST_CASE("a websocket connects, sends and receives text, and ends when the peer closes",
+          "[platform][websocket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient http(sched, "lunebar-test", std::nullopt);
+    platform::SoupWebSocketClient client(sched, http);
+    LocalServer server;
+    Socket socket;
+
+    const auto connection = client.connect({.url = ws_url(server, "/ws"),
+                                            .headers = {{"X-A", "1"}},
+                                            .protocols = {},
+                                            .max_message_bytes = 1024},
+                                           socket.callbacks());
+    REQUIRE(loop.pump([&socket] { return socket.ready.has_value(); }));
+    CHECK_FALSE(socket.ready->has_value());
+    connection->send("hello");
+    REQUIRE(loop.pump([&socket] { return !socket.messages.empty(); }));
+    CHECK(socket.messages == std::vector<std::string>{"hello"});
+    connection->send("bye");
+    REQUIRE(loop.pump([&socket] { return socket.ended.has_value(); }));
+    CHECK_FALSE(socket.ended->has_value());
+    CHECK_THROWS_AS(connection->send("late"), Error);
+}
+
+TEST_CASE("a websocket keeps a NUL in a message, and closes on one over its limit",
+          "[platform][websocket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient http(sched, "lunebar-test", std::nullopt);
+    platform::SoupWebSocketClient client(sched, http);
+    LocalServer server;
+    Socket socket;
+
+    const auto connection = client.connect(
+        {.url = ws_url(server, "/ws"), .headers = {}, .protocols = {}, .max_message_bytes = 1024},
+        socket.callbacks());
+    REQUIRE(loop.pump([&socket] { return socket.ready.has_value(); }));
+    const std::string with_nul("a\0b", 3);
+    connection->send(with_nul);
+    REQUIRE(loop.pump([&socket] { return !socket.messages.empty(); }));
+    CHECK(socket.messages == std::vector<std::string>{with_nul});
+
+    // The server echoes it back, over the 1 KiB this side accepts.
+    connection->send(std::string(2000, 'x'));
+    REQUIRE(loop.pump([&socket] { return socket.ended.has_value(); }));
+    CHECK(socket.ended->has_value());
+    CHECK(socket.messages.size() == 1);
+    // Let the server side see the close too, or its connection is still held at exit.
+    loop.pump_for(100ms);
+}
+
+TEST_CASE("a websocket handler can free its own connection", "[platform][websocket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient http(sched, "lunebar-test", std::nullopt);
+    platform::SoupWebSocketClient client(sched, http);
+    LocalServer server;
+
+    // What JS does when a message makes it close the socket: the connection, and with it the
+    // callbacks being run, are freed from inside the callback.
+    std::unique_ptr<core::WebSocketConnection> connection;
+    std::optional<std::optional<std::string>> ready;
+    int messages = 0;
+    std::string padding(1000, 'x'); // the closure's own storage: a freed one would be visible
+    connection = client.connect(
+        {.url = ws_url(server, "/ws"), .headers = {}, .protocols = {}, .max_message_bytes = 1024},
+        {.on_ready = [&ready](std::optional<std::string> error) { ready = std::move(error); },
+         .on_message =
+             [&connection, &messages, padding](std::string) {
+                 connection.reset();
+                 ++messages;
+                 CHECK(padding.size() == 1000);
+             },
+         .on_end = [](std::optional<std::string>) {}});
+    REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
+    connection->send("hello");
+    REQUIRE(loop.pump([&messages] { return messages > 0; }));
+    CHECK(connection == nullptr);
+    loop.pump_for(100ms);
+    CHECK(messages == 1);
+}
+
+TEST_CASE("a websocket that cannot connect says why, and a destroyed one reports nothing",
+          "[platform][websocket]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient http(sched, "lunebar-test", std::nullopt);
+    platform::SoupWebSocketClient client(sched, http);
+    LocalServer server;
+
+    Socket refused;
+    const auto plain = client.connect(
+        {.url = ws_url(server, "/echo"), .headers = {}, .protocols = {}, .max_message_bytes = 1024},
+        refused.callbacks());
+    REQUIRE(loop.pump([&refused] { return refused.ready.has_value(); }));
+    CHECK(refused.ready->has_value());
+    CHECK_THROWS_AS(
+        client.connect({.url = "not a url", .headers = {}, .protocols = {}, .max_message_bytes = 1},
+                       Socket{}.callbacks()),
+        Error);
+
+    Socket gone;
+    {
+        const auto connection = client.connect({.url = ws_url(server, "/ws"),
+                                                .headers = {},
+                                                .protocols = {},
+                                                .max_message_bytes = 1024},
+                                               gone.callbacks());
+        REQUIRE(loop.pump([&gone] { return gone.ready.has_value(); }));
+        connection->send("one");
+    }
+    loop.pump_for(100ms);
+    CHECK(gone.messages.empty());
+    CHECK_FALSE(gone.ended);
 }

@@ -5,8 +5,8 @@
 
 namespace lunebar::bridge {
 
-/// The `io` host functions: cancel tokens and processes. Files, HTTP, sockets, `pick` and secrets
-/// answer that they are not built yet.
+/// The `io` host functions: cancel tokens, processes, files, `pick`, secrets, HTTP, sockets and
+/// WebSockets. Each hands the work to a `core` interface the bridge was given.
 class IoHandlers final : public contract::bindings::io::Handlers {
 public:
     explicit IoHandlers(Bridge& bridge) noexcept : bridge_(bridge) {}

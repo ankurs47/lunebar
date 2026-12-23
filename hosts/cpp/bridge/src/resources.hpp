@@ -5,6 +5,7 @@
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/socket.hpp"
 #include "lunebar/core/task.hpp"
+#include "lunebar/core/websocket.hpp"
 
 #include <stop_token>
 
@@ -70,6 +71,20 @@ public:
 private:
     std::unique_ptr<core::SocketConnection> connection_;
     std::shared_ptr<bool> freed_;
+};
+
+/// A `websocket`: freeing it closes the connection.
+class WebSocketResource final : public contract::Resource {
+public:
+    explicit WebSocketResource(std::unique_ptr<core::WebSocketConnection> connection) noexcept
+        : connection_(std::move(connection)) {}
+
+    [[nodiscard]] std::string_view kind() const noexcept override { return "websockets"; }
+
+    void send(std::string_view text) { connection_->send(text); }
+
+private:
+    std::unique_ptr<core::WebSocketConnection> connection_;
 };
 
 /// A pending `timeout`: freeing it removes the timer.

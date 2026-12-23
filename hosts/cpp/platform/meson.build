@@ -8,6 +8,8 @@ platform_sources = files(
     'src/posix_secret_files.cpp',
     'src/log_sink.cpp',
     'src/soup_http_client.cpp',
+    'src/soup_message.cpp',
+    'src/soup_websocket_client.cpp',
 )
 
 # `platform` is the GLib/GIO glue: it implements `core` interfaces on glibmm/giomm and adds

@@ -4,6 +4,7 @@
 #include "lunebar/core/scheduler.hpp"
 
 #include <filesystem>
+#include <libsoup/soup.h>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,6 +27,9 @@ public:
 
     [[nodiscard]] core::Task<core::HttpResponse> send(core::HttpRequest request,
                                                       std::stop_token stop) override;
+
+    /// The libsoup session, for WebSocket connections.
+    [[nodiscard]] SoupSession* session() const noexcept;
 
     /// Waits for the cache's background writes, so the next request sees the entry.
     void flush_cache();
