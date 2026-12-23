@@ -3,7 +3,6 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/ui/property_binder.hpp"
-#include "lunebar/ui/widgets.hpp"
 
 #include <gtkmm/adjustment.h>
 #include <gtkmm/button.h>
