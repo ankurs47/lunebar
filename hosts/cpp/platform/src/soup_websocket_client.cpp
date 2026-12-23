@@ -100,7 +100,8 @@ struct Session : std::enable_shared_from_this<Session> {
             g_signal_connect(object, "closed", G_CALLBACK(&Session::on_closed), this));
     }
 
-    static void on_message(SoupWebsocketConnection*, gint type, GBytes* bytes, gpointer self) {
+    static void on_message(SoupWebsocketConnection* /*unused*/, gint type, GBytes* bytes,
+                           gpointer self) {
         auto& session = *static_cast<Session*>(self);
         // A handler can free the connection (`ws.close()`, an owner disposed) from inside this
         // call; the session, and the callbacks running, stay until it returns.
@@ -114,7 +115,7 @@ struct Session : std::enable_shared_from_this<Session> {
         session.callbacks.on_message(core::to_valid_utf8(std::string_view(data, size)));
     }
 
-    static void on_error(SoupWebsocketConnection*, GError* error, gpointer self) {
+    static void on_error(SoupWebsocketConnection* /*unused*/, GError* error, gpointer self) {
         static_cast<Session*>(self)->last_error = error->message;
     }
 

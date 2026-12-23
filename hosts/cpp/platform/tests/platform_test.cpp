@@ -989,7 +989,8 @@ public:
     }
 
 private:
-    static void echo(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer) {
+    static void echo(SoupServer* /*unused*/, SoupServerMessage* message, const char* /*unused*/,
+                     GHashTable* /*unused*/, gpointer /*unused*/) {
         auto* request_body = soup_server_message_get_request_body(message);
         const char* seen = soup_message_headers_get_one(
             soup_server_message_get_request_headers(message), "X-Seen");
@@ -1001,15 +1002,15 @@ private:
                                          reply.size());
         soup_server_message_set_status(message, 200, nullptr);
     }
-    static void limited(SoupServer*, SoupServerMessage* message, const char*, GHashTable*,
-                        gpointer) {
+    static void limited(SoupServer* /*unused*/, SoupServerMessage* message, const char* /*unused*/,
+                        GHashTable* /*unused*/, gpointer /*unused*/) {
         soup_message_headers_append(soup_server_message_get_response_headers(message),
                                     "Retry-After", "7");
         soup_server_message_set_status(message, 503, nullptr);
     }
     // Echoes each message; `bye` closes normally.
-    static void socket(SoupServer*, SoupServerMessage*, const char*,
-                       SoupWebsocketConnection* connection, gpointer self) {
+    static void socket(SoupServer* /*unused*/, SoupServerMessage* /*unused*/,
+                       const char* /*unused*/, SoupWebsocketConnection* connection, gpointer self) {
         static_cast<LocalServer*>(self)->peers_.push_back(
             SOUP_WEBSOCKET_CONNECTION(g_object_ref(connection)));
         g_signal_connect(
@@ -1037,7 +1038,8 @@ private:
             self);
     }
 
-    static void stall(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer) {
+    static void stall(SoupServer* /*unused*/, SoupServerMessage* message, const char* /*unused*/,
+                      GHashTable* /*unused*/, gpointer /*unused*/) {
         soup_server_message_pause(message); // never answered
     }
 

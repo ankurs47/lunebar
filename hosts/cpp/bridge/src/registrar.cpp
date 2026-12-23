@@ -130,7 +130,7 @@ Value Bridge::start_subscription(std::string_view name, SubscriptionFn& fn,
     } else {
         handles_.put(id, std::move(resource));
     }
-    return Value(id);
+    return {id};
 }
 
 } // namespace lunebar::bridge

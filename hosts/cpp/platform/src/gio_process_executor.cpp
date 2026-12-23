@@ -135,7 +135,8 @@ struct Session : std::enable_shared_from_this<Session> {
         try {
             const auto bytes = input->read_bytes_finish(result);
             if (bytes->get_size() == 0) {
-                return part_done();
+                part_done();
+                return;
             }
             gsize size = 0;
             const auto* data = static_cast<const char*>(bytes->get_data(size));
@@ -147,7 +148,8 @@ struct Session : std::enable_shared_from_this<Session> {
             if (!closed && !read_error) {
                 read_error = error.what();
             }
-            return part_done();
+            part_done();
+            return;
         }
         if (!closed) {
             read(input, is_stdout);

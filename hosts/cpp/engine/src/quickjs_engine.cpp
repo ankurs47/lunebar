@@ -32,11 +32,11 @@ private:
     EngineState& state_;
 };
 
-int interrupt(JSContext*, void* opaque) noexcept {
+int interrupt(JSContext* /*unused*/, void* opaque) noexcept {
     return static_cast<EngineState*>(opaque)->interrupted() ? 1 : 0;
 }
 
-void track_rejection(JSContext*, JSValueConst promise, JSValueConst reason, bool handled,
+void track_rejection(JSContext* /*unused*/, JSValueConst promise, JSValueConst reason, bool handled,
                      void* opaque) noexcept {
     try {
         static_cast<EngineState*>(opaque)->track_rejection(promise, reason, handled);

@@ -48,7 +48,7 @@ JsError JsError::plain(std::string message) {
 std::string JsError::describe() const {
     std::string out = name + ": " + message;
     auto trace = std::string_view(stack);
-    while (!trace.empty() && std::isspace(static_cast<unsigned char>(trace.back()))) {
+    while (!trace.empty() && (std::isspace(static_cast<unsigned char>(trace.back())) != 0)) {
         trace.remove_suffix(1);
     }
     if (!trace.empty()) {

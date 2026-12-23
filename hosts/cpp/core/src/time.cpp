@@ -30,7 +30,7 @@ const std::chrono::time_zone& zone_named(std::optional<std::string_view> name) {
 
 std::int64_t whole_seconds(std::int64_t unix_us) {
     // Floor, so a time before the epoch keeps its fraction out of the seconds.
-    const auto seconds = unix_us / kMicrosPerSecond - (unix_us % kMicrosPerSecond < 0 ? 1 : 0);
+    const auto seconds = (unix_us / kMicrosPerSecond) - (unix_us % kMicrosPerSecond < 0 ? 1 : 0);
     if (seconds < kFirstSecond || seconds > kLastSecond) {
         fail(ErrorKind::InvalidArgument, "time out of range");
     }
@@ -131,7 +131,7 @@ constexpr std::size_t kLongestResult = 1U << 20;
 
 std::string format_time(std::string_view format, std::int64_t unix_us,
                         std::optional<std::string_view> zone) {
-    if (format.find('\0') != std::string_view::npos) {
+    if (format.contains('\0')) {
         fail(ErrorKind::InvalidArgument, "bad format");
     }
     const auto seconds = whole_seconds(unix_us);

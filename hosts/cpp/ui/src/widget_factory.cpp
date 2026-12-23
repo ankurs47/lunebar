@@ -43,7 +43,7 @@ constexpr std::array kPrimitives = std::to_array<Primitive>({
 
 GtkWidget* make_widget(std::string_view type) {
     // GTK aborts when asked for a widget before it starts (no display, as in `--test` on CI).
-    if (!gtk_is_initialized()) {
+    if (gtk_is_initialized() == 0) {
         throw HostError::failed("no display: GTK hasn't started");
     }
     for (const auto& [name, make] : kPrimitives) {

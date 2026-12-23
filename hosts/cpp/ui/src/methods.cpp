@@ -42,10 +42,10 @@ void attach(GtkWidget* grid, GtkWidget* child, const Args& args) {
         gtk_grid_attach(GTK_GRID(grid), child, column, row, width, 1);
         return;
     }
-    const auto layout = gtk_widget_get_layout_manager(grid);
-    const auto slot =
+    auto* const layout = gtk_widget_get_layout_manager(grid);
+    auto* const slot =
         layout != nullptr ? gtk_layout_manager_get_layout_child(layout, child) : nullptr;
-    if (slot == nullptr || !GTK_IS_GRID_LAYOUT_CHILD(slot)) {
+    if (slot == nullptr || (GTK_IS_GRID_LAYOUT_CHILD(slot) == 0)) {
         throw HostError::invalid("grid: a cell out of range");
     }
     gtk_grid_layout_child_set_column(GTK_GRID_LAYOUT_CHILD(slot), column);
@@ -66,7 +66,7 @@ void invoke_method(GtkWidget* widget, std::string_view method, std::span<const V
     } else if (GTK_IS_LEVEL_BAR(widget) && method == "remove_offset_value") {
         gtk_level_bar_remove_offset_value(GTK_LEVEL_BAR(widget), name_arg(args, 0).c_str());
     } else if (GTK_IS_STACK(widget) && method == "add_named") {
-        const auto child = child_of(args.u32(0));
+        auto* const child = child_of(args.u32(0));
         // Every argument first: a bad name must not leave the child detached.
         const auto name = name_arg(args, 1);
         unparent(child);

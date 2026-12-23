@@ -79,16 +79,16 @@ std::shared_ptr<Slot> slot_for(EventSink send) {
     return std::make_shared<Slot>(std::move(send));
 }
 
-void on_notify(GObject*, GParamSpec*, gpointer data) {
+void on_notify(GObject* /*unused*/, GParamSpec* /*unused*/, gpointer data) {
     static_cast<Slot*>(data)->report(Value());
 }
 
-void on_clicked(GtkButton*, gpointer data) {
+void on_clicked(GtkButton* /*unused*/, gpointer data) {
     static_cast<Slot*>(data)->report(Value());
 }
 
-gboolean on_change_value(GtkRange* range, GtkScrollType, double value, gpointer data) {
-    const auto adjustment = gtk_range_get_adjustment(range);
+gboolean on_change_value(GtkRange* range, GtkScrollType /*unused*/, double value, gpointer data) {
+    auto* const adjustment = gtk_range_get_adjustment(range);
     const auto lower = gtk_adjustment_get_lower(adjustment);
     const auto top = std::max(lower, gtk_adjustment_get_upper(adjustment) -
                                          gtk_adjustment_get_page_size(adjustment));
@@ -144,29 +144,30 @@ std::unique_ptr<Connection> connect_signal(GtkWidget* widget, std::string_view e
     return nullptr;
 }
 
-void on_released(GtkGestureClick* gesture, int, double x, double y, gpointer data) {
+void on_released(GtkGestureClick* gesture, int /*unused*/, double x, double y, gpointer data) {
     auto* slot = static_cast<Slot*>(data);
-    const auto widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+    auto* const widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
     if (widget != nullptr && gtk_widget_contains(widget, x, y) != FALSE) {
         slot->report(Value(static_cast<std::int64_t>(
             gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture)))));
     }
 }
 
-gboolean on_scroll(GtkEventControllerScroll*, double dx, double dy, gpointer data) {
+gboolean on_scroll(GtkEventControllerScroll* /*unused*/, double dx, double dy, gpointer data) {
     static_cast<Slot*>(data)->report(Value::object({{"dx", dx}, {"dy", dy}}));
     return TRUE;
 }
 
-void on_enter(GtkEventControllerMotion*, double, double, gpointer data) {
+void on_enter(GtkEventControllerMotion* /*unused*/, double /*unused*/, double /*unused*/,
+              gpointer data) {
     static_cast<Slot*>(data)->report(Value(true));
 }
 
-void on_leave(GtkEventControllerMotion*, gpointer data) {
+void on_leave(GtkEventControllerMotion* /*unused*/, gpointer data) {
     static_cast<Slot*>(data)->report(Value(false));
 }
 
-gboolean on_hold_event(GtkEventControllerLegacy*, GdkEvent* event, gpointer data) {
+gboolean on_hold_event(GtkEventControllerLegacy* /*unused*/, GdkEvent* event, gpointer data) {
     auto* slot = static_cast<Slot*>(data);
     switch (gdk_event_get_event_type(event)) {
     case GDK_BUTTON_PRESS:
@@ -189,10 +190,10 @@ gboolean on_hold_event(GtkEventControllerLegacy*, GdkEvent* event, gpointer data
 std::unique_ptr<Connection> connect_controller(GtkWidget* widget, std::string_view event,
                                                EventSink send) {
     auto slot = slot_for(std::move(send));
-    const auto data = slot.get();
+    auto* const data = slot.get();
     GtkEventController* controller = nullptr;
     if (event == "click") {
-        const auto gesture = gtk_gesture_click_new();
+        auto* const gesture = gtk_gesture_click_new();
         gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture), 0);
         g_signal_connect(gesture, "released", G_CALLBACK(on_released), data);
         controller = GTK_EVENT_CONTROLLER(gesture);
@@ -239,8 +240,9 @@ void emit_event(GtkWidget* widget, std::string_view event, const Value& value) {
         g_signal_emit_by_name(widget, "clicked");
     } else if (event == "toggle") {
         require_kind(widget, GTK_TYPE_SWITCH, "switch", event);
-        const auto toggle = GTK_SWITCH(widget);
-        gtk_switch_set_active(toggle, gtk_switch_get_active(toggle) == FALSE);
+        auto* const toggle = GTK_SWITCH(widget);
+        gtk_switch_set_active(toggle,
+                              static_cast<gboolean>(gtk_switch_get_active(toggle) == FALSE));
     } else if (event == "change") {
         require_kind(widget, GTK_TYPE_RANGE, "scale", event);
         const auto number = value.as_f64();

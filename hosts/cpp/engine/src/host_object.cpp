@@ -42,8 +42,8 @@ JSValue invoke(JSContext* ctx, HostBinding& binding, int argc, JSValueConst* arg
     return to_js(ctx, result).release();
 }
 
-JSValue call_host_function(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int,
-                           void* opaque) noexcept {
+JSValue call_host_function(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
+                           int /*unused*/, void* opaque) noexcept {
     auto& binding = *static_cast<HostBinding*>(opaque);
     try {
         return invoke(ctx, binding, argc, argv);
@@ -82,7 +82,7 @@ void install_host_function(EngineState& state, JSValueConst host, contract::Name
     set_function(ctx, host, name, function);
 }
 
-JSValue set_dispatch(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int,
+JSValue set_dispatch(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int /*unused*/,
                      void* opaque) noexcept {
     if (argc < 1 || !JS_IsFunction(ctx, argv[0])) {
         return throw_named(ctx, "TypeError", "set_dispatch: expected a function");
@@ -91,7 +91,8 @@ JSValue set_dispatch(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
     return JS_UNDEFINED;
 }
 
-JSValue collect_garbage(JSContext* ctx, JSValueConst, int, JSValueConst*, int, void*) noexcept {
+JSValue collect_garbage(JSContext* ctx, JSValueConst, int /*unused*/, JSValueConst*, int /*unused*/,
+                        void* /*unused*/) noexcept {
     JS_RunGC(JS_GetRuntime(ctx));
     return JS_UNDEFINED;
 }

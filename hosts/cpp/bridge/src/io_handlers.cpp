@@ -34,7 +34,7 @@ std::string reduced_text(Reduced reduced) {
 
 Value IoHandlers::token() {
     bridge_.require_running("token");
-    return Value(bridge_.handles().insert(std::make_unique<TokenResource>()));
+    return {bridge_.handles().insert(std::make_unique<TokenResource>())};
 }
 
 Value IoHandlers::spawn_detached(std::vector<std::string> argv) {

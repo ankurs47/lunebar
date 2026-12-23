@@ -15,7 +15,7 @@ TEST_CASE("a number or string id at the top is found", "[core][frame_id]") {
 }
 
 TEST_CASE("nested values are skipped and their ids ignored", "[core][frame_id]") {
-    const auto text =
+    const auto* const text =
         R"({"a": {"id": 1, "b": [1, {"id": 2}]}, "s": "}{\"id\": 3", "n": null, "id": 9})";
     CHECK(find_frame_id(text, "id") == FrameId(9.0));
     CHECK_FALSE(find_frame_id(R"({"event": {"id": 1}})", "id"));

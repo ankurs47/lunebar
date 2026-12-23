@@ -57,7 +57,7 @@ Owned<GObject> property_object(GObject* owner, GParamSpec* spec) {
 
 LocatedProperty locate_property(GObject* object, std::string_view name) {
     reject_nul(name, "a property name");
-    const auto type_name = G_OBJECT_TYPE_NAME(object);
+    const auto* const type_name = G_OBJECT_TYPE_NAME(object);
     if (const auto dot = name.find('.'); dot != std::string_view::npos) {
         const auto holder_name = name.substr(0, dot);
         const auto [owner, spec, owner_keep] = locate_property(object, holder_name);
@@ -76,7 +76,7 @@ LocatedProperty locate_property(GObject* object, std::string_view name) {
         }
         return found;
     }
-    const auto spec =
+    auto* const spec =
         g_object_class_find_property(G_OBJECT_GET_CLASS(object), with_dashes(name).c_str());
     if (spec == nullptr) {
         throw HostError::invalid(std::format("{} has no property '{}'", type_name, name));
@@ -101,9 +101,9 @@ std::string to_enum(GType type, const Value& value, GValue* out) {
     const std::unique_ptr<GEnumClass, decltype(&g_type_class_unref)> klass(
         static_cast<GEnumClass*>(g_type_class_ref(type)), g_type_class_unref);
     const auto nick = value.as_str();
-    const auto entry = nick && !nick->contains('\0')
-                           ? g_enum_get_value_by_nick(klass.get(), with_dashes(*nick).c_str())
-                           : nullptr;
+    auto* const entry = nick && !nick->contains('\0')
+                            ? g_enum_get_value_by_nick(klass.get(), with_dashes(*nick).c_str())
+                            : nullptr;
     if (entry == nullptr) {
         return enum_choices(klass.get());
     }
@@ -128,7 +128,7 @@ std::string fill_number(GValue* out, GType type, const Value& value) {
         if (!flag) {
             return "true or false";
         }
-        g_value_set_boolean(out, *flag);
+        g_value_set_boolean(out, static_cast<gboolean>(*flag));
     } else if (type == G_TYPE_INT) {
         const auto n = whole<gint>(value);
         if (!n) {
@@ -225,8 +225,8 @@ void check_popover_shown(GObject* object, std::string_view name, const Value& va
     if (!GTK_IS_POPOVER(object) || name != "visible" || value.as_bool() != true) {
         return;
     }
-    const auto parent = gtk_widget_get_parent(GTK_WIDGET(object));
-    if (parent == nullptr || !gtk_widget_get_mapped(parent)) {
+    auto* const parent = gtk_widget_get_parent(GTK_WIDGET(object));
+    if (parent == nullptr || (gtk_widget_get_mapped(parent) == 0)) {
         throw HostError::invalid("a popover shows only on a shown widget");
     }
 }
@@ -250,7 +250,7 @@ LocatedProperty PropertyBinder::locate(GObject* object, std::string_view name) {
 
 void PropertyBinder::set(GObject* object, std::string_view name, const Value& value) const {
     const auto [holder, spec, keep] = locate_property(object, name);
-    const auto type_name = G_OBJECT_TYPE_NAME(holder);
+    const auto* const type_name = G_OBJECT_TYPE_NAME(holder);
     check_popover_shown(holder, spec->name, value);
     if ((spec->flags & G_PARAM_WRITABLE) == 0 || (spec->flags & G_PARAM_CONSTRUCT_ONLY) != 0) {
         throw HostError::invalid(std::format("{}.{} can't be set", type_name, name));
@@ -263,7 +263,7 @@ void PropertyBinder::set(GObject* object, std::string_view name, const Value& va
     // GLib calls a null object "invalid", so only the numbers and enums are range-checked.
     const auto checked = !g_type_is_a(G_PARAM_SPEC_VALUE_TYPE(spec), G_TYPE_OBJECT);
     const auto valid =
-        expected.empty() && (!checked || g_param_value_is_valid(spec, converted.get()));
+        expected.empty() && (!checked || (g_param_value_is_valid(spec, converted.get()) != 0));
     if (valid) {
         g_object_set_property(holder, spec->name, converted.get());
     }
@@ -281,43 +281,43 @@ namespace {
 Value read_enum(GType type, const GValue* held) {
     const std::unique_ptr<GEnumClass, decltype(&g_type_class_unref)> klass(
         static_cast<GEnumClass*>(g_type_class_ref(type)), g_type_class_unref);
-    const auto entry = g_enum_get_value(klass.get(), g_value_get_enum(held));
+    auto* const entry = g_enum_get_value(klass.get(), g_value_get_enum(held));
     if (entry == nullptr) {
         return {};
     }
     std::string nick = entry->value_nick;
     std::ranges::replace(nick, '-', '_');
-    return Value(std::move(nick));
+    return {std::move(nick)};
 }
 
 Value read_file(const GValue* held) {
-    const auto file = G_FILE(g_value_get_object(held));
+    auto* const file = G_FILE(g_value_get_object(held));
     if (file == nullptr) {
         return {};
     }
     const std::unique_ptr<char, decltype(&g_free)> uri(g_file_get_uri(file), g_free);
-    return Value(std::string(uri.get()));
+    return {std::string(uri.get())};
 }
 
 Value read_scalar(GType type, const GValue* held) {
     if (type == G_TYPE_BOOLEAN) {
-        return Value(static_cast<bool>(g_value_get_boolean(held)));
+        return {static_cast<bool>(g_value_get_boolean(held))};
     }
     if (type == G_TYPE_INT) {
-        return Value(static_cast<std::int64_t>(g_value_get_int(held)));
+        return {static_cast<std::int64_t>(g_value_get_int(held))};
     }
     if (type == G_TYPE_UINT) {
-        return Value(static_cast<std::int64_t>(g_value_get_uint(held)));
+        return {static_cast<std::int64_t>(g_value_get_uint(held))};
     }
     if (type == G_TYPE_FLOAT) {
-        return Value(static_cast<double>(g_value_get_float(held)));
+        return {static_cast<double>(g_value_get_float(held))};
     }
-    return Value(g_value_get_double(held));
+    return {g_value_get_double(held)};
 }
 
 Value read_value(GType type, const GValue* held, std::string_view name) {
     if (type == G_TYPE_STRING) {
-        const auto text = g_value_get_string(held);
+        const auto* const text = g_value_get_string(held);
         return text == nullptr ? Value() : Value(std::string(text));
     }
     if (g_type_is_a(type, G_TYPE_ENUM)) {

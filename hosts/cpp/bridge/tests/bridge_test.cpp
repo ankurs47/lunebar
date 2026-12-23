@@ -481,8 +481,8 @@ TEST_CASE("a cut at the start of a line keeps that line") {
     f.records.clear();
     constexpr std::size_t cap = 4096; // ProcessStream::kStderrKept
     // The kept 4096 bytes start exactly at the second long line: "old\n" goes, both others stay.
-    const std::string first(cap / 2 - 1, 'a');  // plus the newline: cap / 2
-    const std::string second(cap / 2 - 1, 'b'); // plus the newline: cap / 2
+    const std::string first((cap / 2) - 1, 'a');  // plus the newline: cap / 2
+    const std::string second((cap / 2) - 1, 'b'); // plus the newline: cap / 2
     child.callbacks.on_stderr("old\n" + first + "\n" + second + "\n");
     child.callbacks.on_exit(0, std::nullopt);
     REQUIRE(f.records.size() == 1);

@@ -22,7 +22,7 @@ Value tooltip(GtkWidget* widget) {
 }
 
 Value grid_cell(GtkWidget* widget) {
-    const auto parent = gtk_widget_get_parent(widget);
+    auto* const parent = gtk_widget_get_parent(widget);
     if (parent == nullptr || !GTK_IS_GRID(parent)) {
         return {};
     }
@@ -38,7 +38,7 @@ Value css_classes(GtkWidget* widget) {
     const std::unique_ptr<char*, decltype(&g_strfreev)> classes(gtk_widget_get_css_classes(widget),
                                                                 g_strfreev);
     ValueArray names;
-    for (auto name = classes.get(); *name != nullptr; ++name) {
+    for (auto* name = classes.get(); *name != nullptr; ++name) {
         names.emplace_back(std::string(*name));
     }
     return Value::array(std::move(names));
@@ -46,7 +46,7 @@ Value css_classes(GtkWidget* widget) {
 
 Value children_of(GtkWidget* widget, const WidgetId& id_of) {
     ValueArray children;
-    for (auto child = gtk_widget_get_first_child(widget); child != nullptr;
+    for (auto* child = gtk_widget_get_first_child(widget); child != nullptr;
          child = gtk_widget_get_next_sibling(child)) {
         children.push_back(inspect(child, id_of));
     }
@@ -56,7 +56,7 @@ Value children_of(GtkWidget* widget, const WidgetId& id_of) {
 } // namespace
 
 Value inspect(GtkWidget* widget, const WidgetId& id_of) {
-    const auto label = GTK_IS_LABEL(widget) ? GTK_LABEL(widget) : nullptr;
+    auto* const label = GTK_IS_LABEL(widget) ? GTK_LABEL(widget) : nullptr;
     const auto id = id_of(widget);
     return Value::object({
         {"id", id ? Value(*id) : Value()},

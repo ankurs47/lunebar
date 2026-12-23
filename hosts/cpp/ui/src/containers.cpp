@@ -12,14 +12,14 @@ using contract::HostError;
 namespace {
 
 GtkWidget* flow_wrapper(GtkWidget* child) {
-    const auto parent = gtk_widget_get_parent(child);
+    auto* const parent = gtk_widget_get_parent(child);
     return parent != nullptr && GTK_IS_FLOW_BOX_CHILD(parent) ? parent : nullptr;
 }
 
 // Whether `after` sits in `parent`'s own child list; only a box or flow box orders its children.
 bool is_slot_in(GtkWidget* parent, GtkWidget* after) {
     if (GTK_IS_FLOW_BOX(parent)) {
-        const auto wrapper = flow_wrapper(after);
+        auto* const wrapper = flow_wrapper(after);
         return wrapper != nullptr && gtk_widget_get_parent(wrapper) == parent;
     }
     return !GTK_IS_BOX(parent) || gtk_widget_get_parent(after) == parent;
@@ -37,13 +37,13 @@ void place_in_box(GtkWidget* box, GtkWidget* child, GtkWidget* after) {
 // A flow box wraps each child in a GtkFlowBoxChild, and has no reorder: a moved child is put in
 // again.
 void place_in_flow(GtkWidget* flow, GtkWidget* child, GtkWidget* after) {
-    if (const auto own = flow_wrapper(child);
+    if (auto* const own = flow_wrapper(child);
         own != nullptr && gtk_widget_get_parent(own) == flow) {
-        const auto before = gtk_widget_get_prev_sibling(own);
+        auto* const before = gtk_widget_get_prev_sibling(own);
         // A popover anchored on the flow box is a sibling too, and is no wrapper.
-        const auto before_child = before != nullptr && GTK_IS_FLOW_BOX_CHILD(before)
-                                      ? gtk_flow_box_child_get_child(GTK_FLOW_BOX_CHILD(before))
-                                      : nullptr;
+        auto* const before_child = before != nullptr && GTK_IS_FLOW_BOX_CHILD(before)
+                                       ? gtk_flow_box_child_get_child(GTK_FLOW_BOX_CHILD(before))
+                                       : nullptr;
         if (before_child == after) {
             return;
         }
@@ -51,19 +51,19 @@ void place_in_flow(GtkWidget* flow, GtkWidget* child, GtkWidget* after) {
     } else {
         unparent(child);
     }
-    const auto anchor = after != nullptr ? flow_wrapper(after) : nullptr;
+    auto* const anchor = after != nullptr ? flow_wrapper(after) : nullptr;
     const auto position =
         anchor != nullptr ? gtk_flow_box_child_get_index(GTK_FLOW_BOX_CHILD(anchor)) + 1 : 0;
     gtk_flow_box_insert(GTK_FLOW_BOX(flow), child, position);
     // The flow box lays out its wrappers, which stay visible when the child hides: a hidden child
     // would leave a gap. The binding goes with the wrapper.
-    if (const auto own = flow_wrapper(child)) {
+    if (auto* const own = flow_wrapper(child)) {
         g_object_bind_property(child, "visible", own, "visible", G_BINDING_SYNC_CREATE);
     }
 }
 
 void empty_center_slot(GtkWidget* center, GtkWidget* child) {
-    const auto box = GTK_CENTER_BOX(center);
+    auto* const box = GTK_CENTER_BOX(center);
     if (gtk_center_box_get_start_widget(box) == child) {
         gtk_center_box_set_start_widget(box, nullptr);
     }
@@ -103,7 +103,7 @@ void unparent_from_overlay(GtkWidget* overlay, GtkWidget* child) {
 
 void unparent_from_viewport(GtkWidget* viewport) {
     // A scrolled window wraps a child that doesn't scroll itself in a viewport.
-    const auto scroll = gtk_widget_get_parent(viewport);
+    auto* const scroll = gtk_widget_get_parent(viewport);
     if (scroll != nullptr && GTK_IS_SCROLLED_WINDOW(scroll)) {
         gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), nullptr);
     } else {
@@ -112,7 +112,7 @@ void unparent_from_viewport(GtkWidget* viewport) {
 }
 
 void unparent_from_flow_wrapper(GtkWidget* wrapper, GtkWidget* child) {
-    const auto flow = gtk_widget_get_parent(wrapper);
+    auto* const flow = gtk_widget_get_parent(wrapper);
     if (flow != nullptr && GTK_IS_FLOW_BOX(flow)) {
         gtk_flow_box_remove(GTK_FLOW_BOX(flow), child);
     } else {
@@ -151,7 +151,7 @@ void place(GtkWidget* parent, GtkWidget* child, GtkWidget* after) {
 }
 
 void unparent(GtkWidget* child) {
-    const auto parent = gtk_widget_get_parent(child);
+    auto* const parent = gtk_widget_get_parent(child);
     if (parent == nullptr) {
         return;
     }

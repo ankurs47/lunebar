@@ -394,19 +394,20 @@ struct CoreHandlers final : bindings::core::Handlers {
     std::vector<std::uint32_t> freed;
 
     Value info() override { return {}; }
-    Value exit(std::int64_t) override { return {}; }
+    Value exit(std::int64_t /*code*/) override { return {}; }
     Value free(std::uint32_t handle) override {
         freed.push_back(handle);
         return {};
     }
     Value handle_counts() override { return {}; }
-    Value track_module(std::string) override { return {}; }
-    Value log(std::string, std::string, std::optional<std::string>, std::optional<std::string>,
-              std::int64_t, std::string) override {
+    Value track_module(std::string /*path*/) override { return {}; }
+    Value log(std::string /*level*/, std::string /*source*/, std::optional<std::string> /*widget*/,
+              std::optional<std::string> /*file*/, std::int64_t /*line*/,
+              std::string /*message*/) override {
         return {};
     }
-    Value print(std::string, std::optional<bool>) override { return {}; }
-    Value file_exists(std::string) override { return {}; }
+    Value print(std::string /*text*/, std::optional<bool> /*stderr*/) override { return {}; }
+    Value file_exists(std::string /*path*/) override { return {}; }
     Value monotonic_us() override { return Value(std::int64_t{42}); }
     Value real_us() override { return {}; }
 };

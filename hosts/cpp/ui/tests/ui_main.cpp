@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
         return 77;
     }
     // The runner opted in, so a display that will not open is a failure, not a skip.
-    if (!gtk_init_check()) {
+    if (gtk_init_check() == 0) {
         std::puts("ui tests failed: LUNEBAR_HEADLESS is set but GTK cannot open a display");
         return 1;
     }

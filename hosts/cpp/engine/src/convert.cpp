@@ -82,7 +82,7 @@ Value array_from_js(JSContext* ctx, JSValueConst array, int depth) {
         }
         items.push_back(from_js_at(ctx, item.get(), depth + 1));
     }
-    return Value(std::move(items));
+    return {std::move(items)};
 }
 
 // Frees the property table `JS_GetOwnPropertyNames` allocated.
@@ -125,7 +125,7 @@ Value object_from_js(JSContext* ctx, JSValueConst object, int depth) {
         }
         fields.emplace_back(key_of(ctx, entry.atom), from_js_at(ctx, field.get(), depth + 1));
     }
-    return Value(std::move(fields));
+    return {std::move(fields)};
 }
 
 Value from_js_at(JSContext* ctx, JSValueConst value, int depth) {

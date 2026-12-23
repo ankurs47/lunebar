@@ -37,7 +37,7 @@ core::IdlePriority idle_priority(std::string_view name) {
 
 Value TimeHandlers::format_time(std::string format, std::int64_t unix_us,
                                 std::optional<std::string> timezone) {
-    return Value(core::format_time(format, unix_us, timezone));
+    return {core::format_time(format, unix_us, timezone)};
 }
 
 std::unique_ptr<contract::Resource> TimeHandlers::timeout(std::int64_t ms, bool coarse,
