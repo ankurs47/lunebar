@@ -7,8 +7,10 @@
 namespace lunebar::ui {
 
 /// A weak reference to a gtkmm object: it does not keep the object alive, and says when it is gone.
-/// gtkmm has none, so this is GLib's `GWeakRef`. One is safe to read from another thread than the
-/// object's owner, though a `RefPtr` made by `lock` is the main thread's to use.
+/// gtkmm has none, so this is GLib's `GWeakRef`. The main thread only: `lock` and `expired` both
+/// take a strong reference, and dropping the last one (or wrapping the object, as `lock` does)
+/// off the main thread is unsafe for a GTK widget. Holding or passing a `WeakRef` to another
+/// thread is fine, as long as it is read back on the main thread.
 template <typename Wrapper> class WeakRef {
 public:
     explicit WeakRef(Wrapper& object) { g_weak_ref_init(&ref_, object.gobj()); }
@@ -22,8 +24,13 @@ public:
         if (held == nullptr) {
             return nullptr;
         }
-        // The reference `g_weak_ref_get` took is the one the `RefPtr` owns.
-        return Glib::make_refptr_for_instance(dynamic_cast<Wrapper*>(Glib::wrap_auto(held)));
+        auto* const wrapper = dynamic_cast<Wrapper*>(Glib::wrap_auto(held));
+        if (wrapper == nullptr) {
+            g_object_unref(held); // not a `Wrapper`: give back the reference `g_weak_ref_get` took
+            return nullptr;
+        }
+        // That reference is the one the `RefPtr` owns.
+        return Glib::make_refptr_for_instance(wrapper);
     }
 
     /// Whether the object is gone. It makes no wrapper, so it is fit for a test of what freed it.
