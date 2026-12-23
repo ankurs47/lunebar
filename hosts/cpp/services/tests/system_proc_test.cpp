@@ -179,3 +179,24 @@ TEST_CASE("the real files can be read", "[services][system]") {
     CHECK(parse_loadavg(lunebar::core::read_text_file("/proc/loadavg").value_or("")));
     CHECK(parse_uptime(lunebar::core::read_text_file("/proc/uptime").value_or("")));
 }
+
+TEST_CASE("any whitespace separates the columns", "[services][system]") {
+    CHECK(parse_uptime("350735.47\n") == 350735.47);
+    CHECK(parse_uptime("  12.5\t3.0\r\n") == 12.5);
+    CHECK(parse_loadavg("1.5\t1.25  1.0\n") == std::array<double, 3>{1.5, 1.25, 1.0});
+    CHECK(parse_model("model name\t:\tAMD\tRyzen\n") == "AMD Ryzen");
+}
+
+TEST_CASE("a cpu line needs its four required columns", "[services][system]") {
+    CHECK_FALSE(parse_stat("cpu\n"));
+    CHECK_FALSE(parse_stat("cpu 10 20\n"));
+    CHECK_FALSE(parse_stat("cpu 10 20 30\n"));
+    CHECK(parse_stat("cpu 10 20 30 40\n"));
+}
+
+TEST_CASE("an online list may have spaces and end at the largest number", "[services][system]") {
+    CHECK(online("0-3, 6\n") == std::vector<std::uint32_t>{0, 1, 2, 3, 6});
+    CHECK(online(" 2 \n") == std::vector<std::uint32_t>{2});
+    CHECK(online("4294967295") == std::vector<std::uint32_t>{4294967295U});
+    CHECK(online("4294967294-4294967295") == std::vector<std::uint32_t>{4294967294U, 4294967295U});
+}

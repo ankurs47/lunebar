@@ -212,3 +212,17 @@ TEST_CASE("an interval set while starting keeps the quick second read", "[servic
     m.deliver();
     m.monitor->follow({});
 }
+
+TEST_CASE("a listener that drops the last owner does not destroy the monitor under its reading",
+          "[services][system]") {
+    testing::FakeScheduler scheduler;
+    core::ThreadPool pool{1};
+    auto monitor = Monitor::make(scheduler, pool);
+    const std::weak_ptr<Monitor> weak = monitor;
+    monitor->listen([&monitor] { monitor.reset(); });
+    monitor->follow(kTotals);
+    // Not `monitor->`: the listener resets it.
+    REQUIRE(scheduler.wait_and_drain(5s));
+    scheduler.run_until_idle();
+    CHECK(weak.expired());
+}
