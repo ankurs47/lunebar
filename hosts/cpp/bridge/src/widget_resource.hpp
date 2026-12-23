@@ -32,7 +32,9 @@ private:
         try {
             return Glib::make_refptr_for_instance(&ui::wrapped(widget));
         } catch (...) {
-            g_object_unref(widget);
+            if (widget != nullptr) {
+                g_object_unref(widget);
+            }
             throw;
         }
     }
