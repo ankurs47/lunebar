@@ -14,19 +14,18 @@ namespace lunebar::platform {
 namespace {
 
 const SecretSchema* schema() {
-    static const SecretSchema value = {"org.lunebar.Secret",
-                                       SECRET_SCHEMA_DONT_MATCH_NAME,
-                                       {{"application", SECRET_SCHEMA_ATTRIBUTE_STRING},
-                                        {"name", SECRET_SCHEMA_ATTRIBUTE_STRING},
-                                        {"NULL", SECRET_SCHEMA_ATTRIBUTE_STRING}},
-                                       0,
-                                       nullptr,
-                                       nullptr,
-                                       nullptr,
-                                       nullptr,
-                                       nullptr,
-                                       nullptr,
-                                       nullptr};
+    static const SecretSchema value = {
+        "org.lunebar.Secret",
+        SECRET_SCHEMA_DONT_MATCH_NAME,
+        {{"application", SECRET_SCHEMA_ATTRIBUTE_STRING}, {"name", SECRET_SCHEMA_ATTRIBUTE_STRING}},
+        0,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr};
     return &value;
 }
 

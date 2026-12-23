@@ -851,6 +851,19 @@ TEST_CASE("a secret file others can read is refused without its value", "[platfo
     }
 }
 
+TEST_CASE("a secret file that is not UTF-8 is refused without its value", "[platform][secrets]") {
+    const SecretDir dir;
+    platform::PosixSecretFiles files;
+    const auto path = dir.write("latin1", "calf\xE9", kOwnerOnly);
+    try {
+        (void)files.read(path);
+        FAIL("a file that is not UTF-8 was read");
+    } catch (const Error& error) {
+        CHECK_THAT(error.what(), Catch::Matchers::ContainsSubstring("not valid UTF-8"));
+        CHECK_THAT(error.what(), !Catch::Matchers::ContainsSubstring("calf"));
+    }
+}
+
 TEST_CASE("a FIFO is refused at once, not waited for", "[platform][secrets]") {
     const SecretDir dir;
     platform::PosixSecretFiles files;
