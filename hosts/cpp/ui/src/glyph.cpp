@@ -6,6 +6,7 @@
 
 #include "lunebar/core/icons.hpp"
 #include "lunebar/core/log.hpp"
+#include "lunebar/core/lookup.hpp"
 
 #include <gtkmm/snapshot.h>
 #include <pangomm/fontdescription.h>
@@ -64,8 +65,8 @@ bool glyph_covered(const Glib::RefPtr<Pango::Context>& context, std::uint32_t co
     if (!family) {
         return false;
     }
-    if (const auto known = covered.find(codepoint); known != covered.end()) {
-        return known->second;
+    if (const auto* const known = core::find_mapped(covered, codepoint)) {
+        return *known;
     }
     Pango::FontDescription description;
     description.set_family(*family);

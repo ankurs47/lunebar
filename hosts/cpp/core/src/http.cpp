@@ -2,6 +2,7 @@
 
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/log.hpp"
+#include "lunebar/core/lookup.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -107,8 +108,8 @@ Task<HttpResponse> HoldingHttpClient::send(HttpRequest request, std::stop_token 
     const auto host = url_host(request.url);
     const auto now = scheduler_.now();
     std::erase_if(held_, [now](const auto& entry) { return entry.second <= now; });
-    if (const auto held = held_.find(host); held != held_.end()) {
-        const auto left = std::chrono::duration_cast<std::chrono::seconds>(held->second - now);
+    if (const auto* const until = find_mapped(held_, host)) {
+        const auto left = std::chrono::duration_cast<std::chrono::seconds>(*until - now);
         throw Error::failed(std::format("{} asked to wait: {} s more", host, left.count() + 1));
     }
     const auto method = request.method;

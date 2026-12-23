@@ -1,6 +1,7 @@
 #include "lunebar/core/apps.hpp"
 
 #include "lunebar/core/log.hpp"
+#include "lunebar/core/lookup.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -28,8 +29,7 @@ const AppEntry* find_app(const std::vector<AppEntry>& entries, std::string_view 
         return nullptr;
     }
     const auto first = [&entries](auto matches) -> const AppEntry* {
-        const auto found = std::ranges::find_if(entries, matches);
-        return found == entries.end() ? nullptr : &*found;
+        return find_ptr_if(entries, matches);
     };
     const auto wanted_tail = tail(app_id);
     if (const auto* exact = first([&](const AppEntry& e) { return e.id == app_id; })) {
