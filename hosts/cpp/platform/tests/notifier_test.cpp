@@ -94,6 +94,21 @@ TEST_CASE("a body stays as it is for a daemon without markup", "[platform][notif
     CHECK(daemon.called("'Summary', 'a < b'"));
 }
 
+TEST_CASE("a daemon's reply of another type is a notification that wasn't shown",
+          "[platform][notifier]") {
+    Running r;
+    if (!r.bus) {
+        SKIP("no dbus-daemon");
+    }
+    Daemon daemon(r.bus->connect());
+    daemon.object.reply("GetCapabilities", "('not a list',)");
+    DesktopNotifier notifier(r.scheduler, Bus::given(r.bus->connect()));
+    std::optional<std::uint32_t> id;
+    notifier.show(0, "Summary", "body", [&](std::uint32_t shown) { id = shown; });
+    REQUIRE(r.loop.pump([&] { return id.has_value(); }, 5s));
+    CHECK(*id == 0);
+}
+
 TEST_CASE("no daemon is a notification that wasn't shown", "[platform][notifier]") {
     Running r;
     DesktopNotifier notifier(r.scheduler, Bus::at("unix:path=/nonexistent/bus"));

@@ -26,6 +26,9 @@ core::Task<bool> has_markup(core::Scheduler* scheduler, Connection connection,
                             std::stop_token stop) {
     const auto reply = co_await call(*scheduler, std::move(connection), notifications(),
                                      "GetCapabilities", {}, CallMode::Starting, std::move(stop));
+    if (reply.get_type_string() != "(as)") {
+        throw core::Error::failed("GetCapabilities answered something else");
+    }
     Glib::Variant<std::vector<Glib::ustring>> capabilities;
     reply.get_child(capabilities, 0);
     const auto names = capabilities.get();
@@ -51,6 +54,9 @@ core::Task<std::uint32_t> notify(core::Scheduler* scheduler, Bus bus, std::uint3
     const auto reply =
         co_await call(*scheduler, connection, notifications(), "Notify",
                       notify_arguments(replaces, summary, body), CallMode::Starting, stop);
+    if (reply.get_type_string() != "(u)") {
+        throw core::Error::failed("Notify answered something else");
+    }
     Glib::Variant<std::uint32_t> id;
     reply.get_child(id, 0);
     co_return id.get();
@@ -67,6 +73,9 @@ core::Task<void> show_task(core::Scheduler* scheduler, Bus bus, std::uint32_t re
         if (error.kind() == core::ErrorKind::Cancelled) {
             throw;
         }
+        core::log_warn("config", "can't show a notification: {}", error.what());
+    } catch (const std::exception& error) {
+        // `shown` must come: the edit errors wait for it before they show anything again.
         core::log_warn("config", "can't show a notification: {}", error.what());
     }
     shown(id);
