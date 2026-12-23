@@ -305,6 +305,16 @@ if get_option('tests')
     # Needs a display, like the widget tests.
     test('app_tests', app_test_exe)
 
+    # The socket, lock and command line protocol need no display.
+    ipc_test_exe = executable(
+        'ipc_test',
+        'app/tests/ipc_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [app_dep, testing_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('ipc_tests', ipc_test_exe)
+
     platform_test_exe = executable(
         'platform_test',
         'platform/tests/platform_test.cpp',
@@ -527,6 +537,11 @@ if get_option('tests')
             '--allow-system', 'gio',
             '--allow-system', 'gtk',
             '--allow-system', 'gdk',
+            '--allow-system', 'nlohmann/',
+            '--allow-system', 'sys/',
+            '--allow-system', 'unistd.h',
+            '--allow-system', 'fcntl.h',
+            '--allow-system', 'poll.h',
             meson.current_source_dir() / 'include/lunebar/app',
             meson.current_source_dir() / 'app/src',
         ],

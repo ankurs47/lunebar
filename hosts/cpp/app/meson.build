@@ -1,6 +1,11 @@
 app_sources = files(
     'src/app.cpp',
     'src/app_handlers.cpp',
+    'src/ipc/client.cpp',
+    'src/ipc/instance.cpp',
+    'src/ipc/lock.cpp',
+    'src/ipc/paths.cpp',
+    'src/ipc/protocol.cpp',
 )
 
 # `app` is what runs the bar: the runtimes, the bar windows they fill and the host functions that
@@ -10,12 +15,12 @@ app_lib = static_library(
     'lunebar_app',
     app_sources,
     include_directories: lunebar_inc,
-    dependencies: [core_dep, contract_dep, ui_dep, bridge_dep],
+    dependencies: [core_dep, contract_dep, ui_dep, bridge_dep, json_dep],
     cpp_args: lunebar_cpp_args,
 )
 
 app_dep = declare_dependency(
     include_directories: lunebar_inc,
     link_with: app_lib,
-    dependencies: [core_dep, contract_dep, ui_dep, bridge_dep],
+    dependencies: [core_dep, contract_dep, ui_dep, bridge_dep, json_dep],
 )
