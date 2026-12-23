@@ -146,16 +146,27 @@ struct Monitored {
     core::ThreadPool pool{1};
     std::shared_ptr<Monitor> monitor = Monitor::make(scheduler, pool);
 
-    // Waits for a reading the pool made, then delivers it.
-    void deliver() { REQUIRE(scheduler.wait_and_drain(5s)); }
+    int delivered = 0;
+
+    Monitored() {
+        monitor->listen([this] { ++delivered; });
+    }
+
+    // Waits for a reading the pool made, then delivers it: any other post (and a loaded runner
+    // being slow) is waited past, not taken for the reading.
+    void deliver() {
+        const int before = delivered;
+        while (delivered == before) {
+            REQUIRE(scheduler.wait_and_drain(30s));
+        }
+    }
 };
 
 } // namespace
 
 TEST_CASE("a start reads at once, again shortly, then every interval", "[services][system]") {
     Monitored m;
-    int changes = 0;
-    m.monitor->listen([&] { ++changes; });
+    const int& changes = m.delivered;
     m.monitor->follow(kTotals);
     m.deliver();
     CHECK(changes == 1);
@@ -190,13 +201,11 @@ TEST_CASE("the history is cleared after a stop only", "[services][system]") {
 
 TEST_CASE("a reading that comes after a stop is dropped", "[services][system]") {
     Monitored m;
-    int changes = 0;
-    m.monitor->listen([&] { ++changes; });
     m.monitor->follow(kTotals);
     m.monitor->follow({});
     std::this_thread::sleep_for(50ms);
     m.scheduler.run_until_idle();
-    CHECK(changes == 0);
+    CHECK(m.delivered == 0);
 }
 
 TEST_CASE("an interval set while starting keeps the quick second read", "[services][system]") {
