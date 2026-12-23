@@ -2,6 +2,7 @@
 
 #include <format>
 #include <jq.h>
+#include <limits>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -85,6 +86,13 @@ void collect_message(void* sink, jv message) {
 
 std::expected<State, Failure> compile(const std::string& program) {
     State state(jq_init());
+    if (!state) {
+        return std::unexpected(Failure{"out of memory"});
+    }
+    // jq reads a program to its first NUL: the rest would be silently ignored.
+    if (program.contains('\0')) {
+        return std::unexpected(Failure{"syntax error: the program has a NUL character"});
+    }
     std::vector<std::string> messages;
     jq_set_error_cb(state.get(), collect_message, &messages);
     if (jq_compile(state.get(), program.c_str()) == 0) {
@@ -111,6 +119,37 @@ std::expected<jq_state*, Failure> compiled_program(std::string_view program) {
     return compiled.emplace(key, std::move(*state)).first->second.get();
 }
 
+/// libjq's parse error quotes the whole input (`... (while parsing '<text>')`), which for a large
+/// payload is megabytes: only the position is kept.
+std::string parse_failure(const Value& input) {
+    auto text = input.message();
+    if (const auto quoted = text.find(" (while parsing '"); quoted != std::string::npos) {
+        text.erase(quoted);
+    }
+    return std::format("not JSON: {}", text);
+}
+
+/// Drops the VM's references to the parsed input when `apply` ends before the program ran out
+/// (a second output, an error): a cached program would otherwise pin the tree until its next run.
+class ResetOnExit {
+public:
+    explicit ResetOnExit(jq_state* state) noexcept : state_(state) {}
+    ~ResetOnExit() { jq_start(state_, jv_null(), 0); }
+    ResetOnExit(const ResetOnExit&) = delete;
+    ResetOnExit& operator=(const ResetOnExit&) = delete;
+
+private:
+    jq_state* state_;
+};
+
+/// Why a result is invalid: what jq said, `halt`/`halt_error` ending the program, or no output.
+std::string why_invalid(jq_state* state, const Value& result) {
+    if (result.has_message()) {
+        return result.message();
+    }
+    return jq_halted(state) != 0 ? "the program halted" : single("no output");
+}
+
 } // namespace
 
 std::expected<std::string, Failure> apply(std::string_view program, std::string_view json) {
@@ -118,22 +157,27 @@ std::expected<std::string, Failure> apply(std::string_view program, std::string_
     if (!state) {
         return std::unexpected(state.error());
     }
+    if (json.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return std::unexpected(Failure{"not JSON: too large"});
+    }
     Value input(jv_parse_sized(json.data(), static_cast<int>(json.size())));
     if (!input.valid()) {
-        return std::unexpected(Failure{std::format("not JSON: {}", input.message())});
+        return std::unexpected(Failure{parse_failure(input)});
     }
     jq_start(*state, input.release(), 0);
+    const ResetOnExit reset(*state);
     const Value first(jq_next(*state));
     if (!first.valid()) {
-        return std::unexpected(
-            Failure{first.has_message() ? first.message() : single("no output")});
+        return std::unexpected(Failure{why_invalid(*state, first)});
     }
     const Value second(jq_next(*state));
     if (second.valid()) {
         return std::unexpected(Failure{single("more than one output")});
     }
-    if (second.has_message()) {
-        return std::unexpected(Failure{second.message()});
+    // An invalid second result is the end of the stream, unless it carries an error or the
+    // program halted (`1, ("x" | halt_error)`).
+    if (second.has_message() || jq_halted(*state) != 0) {
+        return std::unexpected(Failure{why_invalid(*state, second)});
     }
     return first.dump();
 }
