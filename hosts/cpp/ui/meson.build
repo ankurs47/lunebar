@@ -10,7 +10,6 @@ ui_sources = files(
     'src/styles.cpp',
     'src/stylesheet.cpp',
     'src/widget_factory.cpp',
-    'src/wrapped.cpp',
 )
 
 # `ui` is GTK: the widgets the JS layer builds and the bar's windows. System headers, so Lunebar's

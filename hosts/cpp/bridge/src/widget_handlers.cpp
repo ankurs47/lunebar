@@ -14,7 +14,8 @@ using contract::HostError;
 using contract::Value;
 
 WidgetHandlers::WidgetHandlers(Bridge& bridge)
-    : bridge_(bridge), properties_([this](std::uint32_t id) { return require(id).gobj(); }),
+    : bridge_(bridge),
+      properties_([this](std::uint32_t id) -> Gtk::Widget& { return require(id); }),
       pictures_(bridge) {
 }
 
@@ -96,13 +97,13 @@ Value WidgetHandlers::inspect(std::uint32_t widget) {
 
 Value WidgetHandlers::invoke(std::uint32_t widget, std::string method,
                              std::span<const Value> args) {
-    ui::invoke_method(require(widget).gobj(), method, args,
-                      [this](std::uint32_t id) { return require(id).gobj(); });
+    ui::invoke_method(require(widget), method, args,
+                      [this](std::uint32_t id) -> Gtk::Widget& { return require(id); });
     return {};
 }
 
 Value WidgetHandlers::emit(std::uint32_t widget, std::string event, const Value& value) {
-    ui::emit_event(require(widget).gobj(), event, value);
+    ui::emit_event(require(widget), event, value);
     return {};
 }
 
@@ -111,9 +112,8 @@ WidgetHandlers::connect(std::uint32_t widget, std::string event,
                         contract::bindings::EventEmitter events) {
     // The sink is copied into GTK callbacks, which the emitter (move-only) cannot be.
     auto shared = std::make_shared<contract::bindings::EventEmitter>(std::move(events));
-    auto connection = ui::connect_event(require(widget).gobj(), event, [shared](Value value) {
-        shared->emit("event", std::move(value));
-    });
+    auto connection = ui::connect_event(
+        require(widget), event, [shared](Value value) { shared->emit("event", std::move(value)); });
     return std::make_unique<ConnectionResource>(std::move(connection));
 }
 

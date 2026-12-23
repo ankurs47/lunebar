@@ -60,13 +60,12 @@ void attach(Gtk::Grid& grid, Gtk::Widget& child, const Args& args) {
 
 } // namespace
 
-void invoke_method(GtkWidget* c_widget, std::string_view method, std::span<const Value> values,
+void invoke_method(Gtk::Widget& widget, std::string_view method, std::span<const Value> values,
                    const WidgetOf& child_of) {
     const Args args(method, values);
-    auto& widget = wrapped(c_widget);
     if (auto* const grid = dynamic_cast<Gtk::Grid*>(&widget);
         grid != nullptr && method == "attach") {
-        attach(*grid, wrapped(child_of(args.u32(0))), args);
+        attach(*grid, child_of(args.u32(0)), args);
     } else if (auto* const level = dynamic_cast<Gtk::LevelBar*>(&widget);
                level != nullptr && method == "add_offset_value") {
         level->add_offset_value(name_arg(args, 0), args.f64(1));
@@ -74,14 +73,14 @@ void invoke_method(GtkWidget* c_widget, std::string_view method, std::span<const
         level->remove_offset_value(name_arg(args, 0));
     } else if (auto* const stack = dynamic_cast<Gtk::Stack*>(&widget);
                stack != nullptr && method == "add_named") {
-        auto& child = wrapped(child_of(args.u32(0)));
+        auto& child = child_of(args.u32(0));
         // Every argument first: a bad name must not leave the child detached.
         const auto name = name_arg(args, 1);
         unparent(child);
         stack->add(child, name);
     } else {
         throw HostError::invalid(
-            std::format("{} has no method '{}'", G_OBJECT_TYPE_NAME(c_widget), method));
+            std::format("{} has no method '{}'", G_OBJECT_TYPE_NAME(widget.gobj()), method));
     }
 }
 

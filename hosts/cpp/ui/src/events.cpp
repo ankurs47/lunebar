@@ -50,8 +50,8 @@ struct Slot : std::enable_shared_from_this<Slot> {
 
 /// The widget as its gtkmm type, or a `HostError` that names what the event needs.
 template <typename T>
-T& require_kind(GtkWidget* widget, std::string_view what, std::string_view event) {
-    if (auto* const typed = dynamic_cast<T*>(&wrapped(widget))) {
+T& require_kind(Gtk::Widget& widget, std::string_view what, std::string_view event) {
+    if (auto* const typed = dynamic_cast<T*>(&widget)) {
         return *typed;
     }
     throw HostError::invalid(std::format("{}: not a {}", event, what));
@@ -79,7 +79,7 @@ std::shared_ptr<Slot> slot_for(EventSink send) {
 }
 
 /// The widget's own signals that an event is; null for the rest.
-std::unique_ptr<Connection> connect_signal(GtkWidget* widget, std::string_view event,
+std::unique_ptr<Connection> connect_signal(Gtk::Widget& widget, std::string_view event,
                                            EventSink& send) {
     const auto connect = [&](Gtk::Widget& target, auto&& attach) {
         auto slot = slot_for(std::move(send));
@@ -173,9 +173,8 @@ bool is_release(Gdk::Event::Type type) {
            type == Gdk::Event::Type::TOUCH_CANCEL || type == Gdk::Event::Type::GRAB_BROKEN;
 }
 
-std::unique_ptr<Connection> connect_controller(GtkWidget* widget, std::string_view event,
+std::unique_ptr<Connection> connect_controller(Gtk::Widget& target, std::string_view event,
                                                EventSink send) {
-    auto& target = require_kind<Gtk::Widget>(widget, "widget", event);
     auto slot = slot_for(std::move(send));
     auto* const data = slot.get();
     const auto finish = [&](const Glib::RefPtr<Gtk::EventController>& controller,
@@ -233,11 +232,11 @@ std::unique_ptr<Connection> connect_controller(GtkWidget* widget, std::string_vi
 
 } // namespace
 
-std::unique_ptr<Connection> connect_event(GtkWidget* widget, std::string_view event,
+std::unique_ptr<Connection> connect_event(Gtk::Widget& widget, std::string_view event,
                                           EventSink send) {
     if (event.starts_with("notify::")) {
         const auto [holder, spec, keep] = PropertyBinder::locate(
-            G_OBJECT(widget), event.substr(std::string_view("notify::").size()));
+            G_OBJECT(widget.gobj()), event.substr(std::string_view("notify::").size()));
         // `wrap_auto` also covers an object whose wrapper is an interface; we hold our own ref.
         auto held = hold(holder);
         auto* const object = Glib::wrap_auto(held.get(), false);
@@ -256,11 +255,11 @@ std::unique_ptr<Connection> connect_event(GtkWidget* widget, std::string_view ev
     return connect_controller(widget, event, std::move(send));
 }
 
-void emit_event(GtkWidget* widget, std::string_view event, const Value& value) {
+void emit_event(Gtk::Widget& widget, std::string_view event, const Value& value) {
     if (event == "clicked") {
         // gtkmm's signal proxies connect but do not emit.
         require_kind<Gtk::Button>(widget, "button", event);
-        g_signal_emit_by_name(widget, "clicked");
+        g_signal_emit_by_name(widget.gobj(), "clicked");
     } else if (event == "toggle") {
         auto& toggle = require_kind<Gtk::Switch>(widget, "switch", event);
         toggle.set_active(!toggle.get_active());
@@ -286,7 +285,7 @@ void emit_event(GtkWidget* widget, std::string_view event, const Value& value) {
         entry.set_text(std::string(*text));
     } else if (event == "submit") {
         require_kind<Gtk::Entry>(widget, "entry", event);
-        g_signal_emit_by_name(widget, "activate");
+        g_signal_emit_by_name(widget.gobj(), "activate");
     } else {
         throw HostError::invalid(std::format("can't emit '{}'", event));
     }

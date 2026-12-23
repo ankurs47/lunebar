@@ -10,12 +10,7 @@
 #include <optional>
 #include <string_view>
 
-typedef struct _GtkWidget GtkWidget;
-
 namespace lunebar::ui {
-
-// Transitional: the event functions still take the C widget.
-[[nodiscard]] Gtk::Widget& wrapped(GtkWidget* widget);
 
 /// A new widget of the primitive JS calls `type` (`box`, `label`, ...), with the one reference the
 /// caller owns. Throws `HostError::invalid` for an unknown type and `HostError::failed` when GTK
