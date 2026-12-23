@@ -32,8 +32,8 @@ std::optional<std::array<std::string_view, Count>> fields(std::string_view line,
 
 std::optional<int> whole(std::string_view digits) {
     int value = 0;
-    const auto* const end = digits.data() + digits.size();
-    const auto [stopped, error] = std::from_chars(digits.data(), end, value);
+    const auto* const end = std::to_address(digits.end());
+    const auto [stopped, error] = std::from_chars(std::to_address(digits.begin()), end, value);
     return error == std::errc{} && stopped == end ? std::optional(value) : std::nullopt;
 }
 
@@ -57,7 +57,7 @@ std::optional<double> angle(std::string_view text, std::size_t degree_digits) {
         return std::nullopt;
     }
     const auto sign = text.front() == '-' ? -1.0 : 1.0;
-    return sign * (*degrees + *minutes / 60.0 + *seconds / 3600.0);
+    return sign * (*degrees + (*minutes / 60.0) + (*seconds / 3600.0));
 }
 
 } // namespace
