@@ -4,8 +4,10 @@
 #include "lunebar/core/log.hpp"
 #include "lunebar/ui/bars.hpp"
 
+#include <algorithm>
 #include <format>
 #include <ranges>
+#include <tuple>
 
 namespace lunebar::app {
 
@@ -223,6 +225,18 @@ std::expected<void, std::string> App::hide_bars(core::HideAction action,
     }
     show_bars();
     return {};
+}
+
+std::vector<BarState> App::bars_on(std::string_view connector) const {
+    std::vector<BarState> bars;
+    for (const auto& window : windows_.open_windows()) {
+        if (window.output == connector) {
+            bars.push_back({.name = window.options.name, .visible = !hides_.contains(window.key)});
+        }
+    }
+    std::ranges::sort(bars, {},
+                      [](const BarState& bar) { return std::tie(bar.name, bar.visible); });
+    return bars;
 }
 
 // Tells the active runtime which bars are hidden, when that changed, so it closes their
