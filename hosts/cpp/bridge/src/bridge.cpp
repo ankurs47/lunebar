@@ -9,6 +9,7 @@
 #include "icon_handlers.hpp"
 #include "io_handlers.hpp"
 #include "resources.hpp"
+#include "service_handlers.hpp"
 #include "time_handlers.hpp"
 #include "widget_handlers.hpp"
 #include "widget_resource.hpp"
@@ -58,6 +59,8 @@ void Bridge::install_host_functions() {
     contract::bindings::icons::register_handlers(registrar, *icon_handlers_);
     io_handlers_ = std::make_unique<IoHandlers>(*this);
     contract::bindings::io::register_handlers(registrar, *io_handlers_);
+    service_handlers_ = std::make_unique<ServiceHandlers>(*this);
+    contract::bindings::services::register_handlers(registrar, *service_handlers_);
     time_handlers_ = std::make_unique<TimeHandlers>(*this);
     contract::bindings::time::register_handlers(registrar, *time_handlers_);
     widget_handlers_ = std::make_unique<WidgetHandlers>(*this);

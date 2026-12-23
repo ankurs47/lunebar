@@ -46,6 +46,7 @@ struct Fixture : app::ConfigObserver {
         std::make_shared<testing::FakeAppSource>();
     core::AppIndex apps{app_source, pool, scheduler};
     testing::FakeAppLauncher launcher;
+    services::Registry services;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
     testing::FakeWebSocketClient websockets;
@@ -96,6 +97,7 @@ struct Fixture : app::ConfigObserver {
             .secret_files = secret_files,
             .apps = apps,
             .launcher = launcher,
+            .services = services,
             .info = {},
             .files = files.back(),
             .make_engine =

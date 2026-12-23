@@ -160,6 +160,18 @@ Value TestHost::icon_theme_has(std::string name) {
     return {ui::icon_theme_has(name)};
 }
 
+Value TestHost::fake_service(std::string name, const Value& snapshot, const Value& options) {
+    return fakes_.fake_service(name, snapshot, options);
+}
+
+Value TestHost::service_requests(std::string name) {
+    return fakes_.requests(name);
+}
+
+Value TestHost::service_following(std::string name) {
+    return fakes_.following(name);
+}
+
 // Each of these arrives with the layer it tests: IPC, the services, HTTP and sockets, D-Bus.
 Value TestHost::ipc_names() {
     throw unsupported("ipc_names");
@@ -169,16 +181,6 @@ Value TestHost::server_send(std::uint32_t /*server*/, std::string /*text*/) {
 }
 Value TestHost::server_drop(std::uint32_t /*server*/) {
     throw unsupported("server_drop");
-}
-Value TestHost::fake_service(std::string /*name*/, const Value& /*snapshot*/,
-                             const Value& /*options*/) {
-    throw unsupported("fake_service");
-}
-Value TestHost::service_requests(std::string /*name*/) {
-    throw unsupported("service_requests");
-}
-Value TestHost::service_following(std::string /*name*/) {
-    throw unsupported("service_following");
 }
 Value TestHost::http_server() {
     throw unsupported("http_server");
