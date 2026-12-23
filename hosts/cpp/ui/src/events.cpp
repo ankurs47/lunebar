@@ -56,18 +56,18 @@ T& require_kind(GtkWidget* widget, std::string_view what, std::string_view event
     throw HostError::invalid(std::format("{}: not a {}", event, what));
 }
 
-/// A reference of our own to `widget`, so it outlives the connection that checks it.
-Glib::RefPtr<Gtk::Widget> hold(Gtk::Widget& widget) {
-    widget.reference();
-    return Glib::make_refptr_for_instance(&widget);
+/// A reference to the GObject itself, not to its gtkmm wrapper: whoever owns the wrapper may
+/// delete it while a connection still needs the object.
+std::shared_ptr<GObject> hold(gpointer object) {
+    return {static_cast<GObject*>(g_object_ref(object)), g_object_unref};
 }
 
 /// A signal's connection: dropping it disconnects first, so the slot is never called after it goes.
-std::unique_ptr<Connection> signal_connection(const Glib::RefPtr<Glib::Object>& object,
+std::unique_ptr<Connection> signal_connection(std::shared_ptr<GObject> held,
                                               const sigc::connection& connection,
                                               std::shared_ptr<Slot> slot) {
     return std::make_unique<Connection>(
-        [object, connection = sigc::scoped_connection(connection),
+        [held = std::move(held), connection = sigc::scoped_connection(connection),
          slot = std::move(slot)]() mutable { connection.disconnect(); });
 }
 
@@ -81,12 +81,13 @@ std::unique_ptr<Connection> connect_signal(GtkWidget* widget, std::string_view e
     const auto connect = [&](Gtk::Widget& target, auto&& attach) {
         auto slot = slot_for(std::move(send));
         auto connection = attach(slot.get());
-        return signal_connection(hold(target), connection, std::move(slot));
+        return signal_connection(hold(target.gobj()), connection, std::move(slot));
     };
     if (event == "clicked") {
         auto& button = require_kind<Gtk::Button>(widget, "button", event);
         return connect(button, [&button](Slot* slot) {
-            return button.signal_clicked().connect([slot] { slot->report(Value()); });
+            // Before the widget's own handlers, as GTK's `g_signal_connect` would run them.
+            return button.signal_clicked().connect([slot] { slot->report(Value()); }, false);
         });
     }
     if (event == "change") {
@@ -123,14 +124,14 @@ std::unique_ptr<Connection> connect_signal(GtkWidget* widget, std::string_view e
         auto& entry = require_kind<Gtk::Entry>(widget, "entry", event);
         return connect(entry, [&entry](Slot* slot) {
             return entry.signal_changed().connect(
-                [slot, &entry] { slot->report(Value(std::string(entry.get_text()))); });
+                [slot, &entry] { slot->report(Value(std::string(entry.get_text()))); }, false);
         });
     }
     if (event == "submit") {
         auto& entry = require_kind<Gtk::Entry>(widget, "entry", event);
         return connect(entry, [&entry](Slot* slot) {
             return entry.signal_activate().connect(
-                [slot, &entry] { slot->report(Value(std::string(entry.get_text()))); });
+                [slot, &entry] { slot->report(Value(std::string(entry.get_text()))); }, false);
         });
     }
     return nullptr;
@@ -143,7 +144,7 @@ std::unique_ptr<Connection>
 controller_connection(Gtk::Widget& widget, const Glib::RefPtr<Gtk::EventController>& controller,
                       std::vector<sigc::connection> connections, std::shared_ptr<Slot> slot) {
     widget.add_controller(controller);
-    return std::make_unique<Connection>([held = hold(widget), controller,
+    return std::make_unique<Connection>([held = hold(widget.gobj()), controller,
                                          connections = std::move(connections),
                                          slot = std::move(slot)]() mutable {
         // The handlers hold the slot as raw data and it goes with this connection, while the
@@ -151,8 +152,8 @@ controller_connection(Gtk::Widget& widget, const Glib::RefPtr<Gtk::EventControll
         for (auto& connection : connections) {
             connection.disconnect();
         }
-        if (controller->get_widget() == held.get()) {
-            held->remove_controller(controller);
+        if (gtk_event_controller_get_widget(controller->gobj()) == GTK_WIDGET(held.get())) {
+            Glib::wrap(GTK_WIDGET(held.get()))->remove_controller(controller);
         }
     });
 }
@@ -169,7 +170,7 @@ bool is_release(Gdk::Event::Type type) {
 
 std::unique_ptr<Connection> connect_controller(GtkWidget* widget, std::string_view event,
                                                EventSink send) {
-    auto& target = *Glib::wrap(widget);
+    auto& target = require_kind<Gtk::Widget>(widget, "widget", event);
     auto slot = slot_for(std::move(send));
     auto* const data = slot.get();
     const auto finish = [&](const Glib::RefPtr<Gtk::EventController>& controller,
@@ -232,12 +233,17 @@ std::unique_ptr<Connection> connect_event(GtkWidget* widget, std::string_view ev
     if (event.starts_with("notify::")) {
         const auto [holder, spec, keep] = PropertyBinder::locate(
             G_OBJECT(widget), event.substr(std::string_view("notify::").size()));
-        const auto object = Glib::wrap(holder, true);
+        // `wrap_auto` also covers an object whose wrapper is an interface; we hold our own ref.
+        auto held = hold(holder);
+        auto* const object = Glib::wrap_auto(held.get(), false);
+        if (object == nullptr) {
+            throw HostError::invalid(std::format("{}: can't watch that property", event));
+        }
         auto slot = slot_for(std::move(send));
         auto* const data = slot.get();
         auto connection =
             object->connect_property_changed(spec->name, [data] { data->report(Value()); });
-        return signal_connection(object, connection, std::move(slot));
+        return signal_connection(std::move(held), connection, std::move(slot));
     }
     if (auto connection = connect_signal(widget, event, send)) {
         return connection;

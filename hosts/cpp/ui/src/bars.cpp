@@ -71,7 +71,7 @@ std::vector<Glib::RefPtr<Gdk::Monitor>> monitors() {
     }
     const auto list = display->get_monitors();
     for (guint i = 0; i < list->get_n_items(); ++i) {
-        found.push_back(std::dynamic_pointer_cast<Gdk::Monitor>(list->get_object(i)));
+        found.push_back(list->get_typed_object<Gdk::Monitor>(i));
     }
     return found;
 }
@@ -89,7 +89,8 @@ void place_on_layer(Gtk::Window& window, const core::WindowOptions& options,
     auto* const c_window = window.gobj();
     gtk_layer_init_for_window(c_window);
     gtk_layer_set_namespace(c_window, options.namespace_name.c_str());
-    gtk_layer_set_monitor(c_window, monitor->gobj());
+    // No monitor: the compositor chooses.
+    gtk_layer_set_monitor(c_window, monitor ? monitor->gobj() : nullptr);
     gtk_layer_set_layer(c_window, shell_layer(options.layer));
     gtk_layer_set_keyboard_mode(c_window, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
     // Report a closed surface instead of letting gtk-layer-shell remap it on another output.
@@ -201,7 +202,6 @@ BarWindow::BarWindow(const Glib::RefPtr<Gtk::Application>& app, const core::Plac
 
 BarWindow::~BarWindow() {
     window_->unset_child();
-    window_->destroy();
 }
 
 bool BarWindow::shown() const {

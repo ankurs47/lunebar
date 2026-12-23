@@ -151,8 +151,10 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
     GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
     bar.set_content(content);
     CHECK(bar.has_content());
+    REQUIRE(bar.window().get_child() != nullptr);
     CHECK(bar.window().get_child()->gobj() == content);
     bar.set_content(content); // the same widget again: nothing to do, and nothing lost
+    REQUIRE(bar.window().get_child() != nullptr);
     CHECK(bar.window().get_child()->gobj() == content);
     bar.set_content(nullptr);
     CHECK_FALSE(bar.has_content());
