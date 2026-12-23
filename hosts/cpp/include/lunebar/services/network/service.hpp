@@ -1,7 +1,9 @@
 #pragma once
 
 #include "lunebar/core/scheduler.hpp"
+#include "lunebar/core/thread_pool.hpp"
 #include "lunebar/services/network/snapshot.hpp"
+#include "lunebar/services/registry.hpp"
 #include "lunebar/services/service.hpp"
 #include "lunebar/services/setter.hpp"
 #include "lunebar/services/source.hpp"
@@ -36,11 +38,15 @@ public:
                std::string_view field, const contract::Value& value) override;
 
 private:
-    NetworkService() = default;
+    explicit NetworkService(core::Scheduler& scheduler) : scheduler_(scheduler) {}
 
+    core::Scheduler& scheduler_;
     std::shared_ptr<Backed<Snapshot, Follow>> backed_;
     std::shared_ptr<Backend> backend_;
     std::shared_ptr<Setter> setter_;
 };
+
+/// The registry's entry for the real service, over NetworkManager on the system bus.
+[[nodiscard]] ServiceSpec spec(core::Scheduler& scheduler, core::ThreadPool& pool);
 
 } // namespace lunebar::services::network

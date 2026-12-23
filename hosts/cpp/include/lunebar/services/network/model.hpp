@@ -92,4 +92,17 @@ using AllSettings = std::map<std::string, Properties>;
 new_wifi(std::string_view ssid, std::string_view security,
          const std::optional<std::string>& password);
 
+/// Where a join of a network goes: a Wi-Fi device that sees it, and the access point there.
+struct Seen {
+    std::string device;
+    std::string access_point;
+    std::string_view security = "open";
+
+    [[nodiscard]] bool operator==(const Seen&) const = default;
+};
+
+/// The strongest access point of `ssid` among those a Wi-Fi device lists as its own, and the
+/// network's security, where the model has them.
+[[nodiscard]] std::optional<Seen> strongest(const Model& model, std::string_view ssid);
+
 } // namespace lunebar::services::network

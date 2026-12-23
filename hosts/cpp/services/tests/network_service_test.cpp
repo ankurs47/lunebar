@@ -68,6 +68,8 @@ struct Faked {
             },
             service, std::move(method), std::move(args), outcome);
         scheduler.run_until_idle();
+        scheduler.advance(std::chrono::milliseconds::zero());
+        scheduler.run_until_idle();
         return *outcome;
     }
 };

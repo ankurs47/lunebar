@@ -3,6 +3,7 @@
 #include "lunebar/contract/generated/service_tables.hpp"
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/services/arguments.hpp"
+#include "lunebar/services/network/networkmanager.hpp"
 
 #include "values.hpp"
 
@@ -61,7 +62,7 @@ Call call_of(std::string_view method, std::span<const Value> args) {
 
 std::shared_ptr<NetworkService> NetworkService::make(core::Scheduler& scheduler,
                                                      std::shared_ptr<Backend> backend) {
-    const std::shared_ptr<NetworkService> service(new NetworkService());
+    const std::shared_ptr<NetworkService> service(new NetworkService(scheduler));
     service->backend_ = backend;
     service->backed_ = Backed<Snapshot, Follow>::make(
         scheduler, contract::services::tables::kNetwork, std::move(backend), follow_of, values_of);
@@ -82,8 +83,11 @@ void NetworkService::use_backend(std::shared_ptr<Backend> backend) {
 }
 
 core::Task<Value> NetworkService::call_async(std::string method, contract::ValueArray args,
-                                             std::stop_token /*stop*/) {
+                                             std::stop_token stop) {
     const auto call = call_of(method, args);
+    // A backend that answers at once (a fake) still answers on the next turn, so the caller can
+    // drop the call before its answer.
+    co_await core::sleep_for(scheduler_, std::chrono::milliseconds::zero(), stop);
     co_return co_await backed_->run_async(std::string(call.action), std::string(call.feed),
                                           backend_->send(call.request));
 }
@@ -99,6 +103,20 @@ void NetworkService::write(std::optional<std::string_view> list, const Value& /*
     }
     backed_->feeds()->touch("state");
     setter_->write("wifi_enabled", Value(*on), Value(backend_->snapshot().wifi_enabled));
+}
+
+ServiceSpec spec(core::Scheduler& scheduler, core::ThreadPool& pool) {
+    return {.name = "network",
+            .options = {},
+            .check = [](std::string_view, const Value&) -> std::expected<void, std::string> {
+                return std::unexpected("not an option");
+            },
+            .lingers = true,
+            .make = [&scheduler, &pool]() -> std::shared_ptr<Service> {
+                return NetworkService::make(
+                    scheduler,
+                    NetworkManager::make(scheduler, pool, platform::dbus::Bus::system()));
+            }};
 }
 
 } // namespace lunebar::services::network

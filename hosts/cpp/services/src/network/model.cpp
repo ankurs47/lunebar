@@ -385,6 +385,36 @@ std::string_view kind_of(std::string_view nm_type) {
     return nm_type == "vpn" || nm_type == "wireguard" ? "vpn" : "other";
 }
 
+std::optional<Seen> strongest(const Model& model, std::string_view ssid) {
+    std::optional<Seen> best;
+    std::uint8_t best_strength = 0;
+    for (const auto& [device, wireless] : model.wireless) {
+        for (const auto& path : paths_of(wireless, "AccessPoints")) {
+            const auto found = model.access_points.find(path);
+            if (found == model.access_points.end()) {
+                continue;
+            }
+            const auto& point = found->second;
+            const auto bytes = property_as<std::vector<unsigned char>>(point, "Ssid");
+            if ((bytes ? ssid_of(*bytes) : std::nullopt) != ssid) {
+                continue;
+            }
+            const auto strength = property_as<std::uint8_t>(point, "Strength").value_or(0);
+            if (best && strength <= best_strength) {
+                continue;
+            }
+            const auto flag = [&](const char* name) {
+                return property_as<std::uint32_t>(point, name).value_or(0);
+            };
+            best = Seen{.device = device,
+                        .access_point = path,
+                        .security = security_of(flag("Flags"), flag("WpaFlags"), flag("RsnFlags"))};
+            best_strength = strength;
+        }
+    }
+    return best;
+}
+
 std::optional<Settings> settings_of(const AllSettings& all) {
     const auto connection = all.find("connection");
     if (connection == all.end()) {
