@@ -24,9 +24,6 @@ namespace lunebar::app {
 struct ProcessFacts {
     std::filesystem::path config_dir;
     std::optional<std::filesystem::path> test_file;
-    /// `GTK_THEME` as the user started the bar with it: `main` takes it out of the environment so
-    /// GTK does not obey it, and it is put back for JS.
-    std::optional<std::string> user_gtk_theme;
     /// Whether a display is open.
     bool display = false;
 };
@@ -40,6 +37,10 @@ public:
         std::optional<std::filesystem::path> http_cache;
         /// Whether `secret` reads the user's keyring before files.
         bool keyring = true;
+        /// `GTK_THEME` as the user started the bar with it: `main` takes it out of the
+        /// environment so GTK does not obey it, and it is put back for JS and for every program
+        /// the bar starts.
+        std::optional<std::string> user_gtk_theme;
     };
 
     explicit Environment(const Settings& settings);
@@ -66,7 +67,8 @@ public:
 private:
     platform::GlibScheduler scheduler_;
     core::ThreadPool pool_;
-    platform::GioProcessExecutor processes_{scheduler_};
+    std::optional<std::string> user_gtk_theme_;
+    platform::GioProcessExecutor processes_;
     platform::GioFileWatcher watcher_{scheduler_};
     platform::GioSocketConnector sockets_{scheduler_};
     platform::SoupHttpClient http_;

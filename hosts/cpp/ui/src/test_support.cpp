@@ -9,7 +9,9 @@
 #include <gtkmm/popover.h>
 
 #include <format>
+#include <limits>
 #include <string>
+#include <utility>
 
 namespace lunebar::ui {
 
@@ -18,20 +20,29 @@ using contract::Value;
 
 Glib::RefPtr<Gtk::Widget> make_test_window(Gtk::Widget& child, std::optional<std::uint32_t> width,
                                            std::optional<std::uint32_t> height) {
-    if (width.has_value() != height.has_value()) {
+    // A height with no width is ignored; a width needs its height.
+    if (width && !height) {
         throw HostError::invalid("argument 3: expected a whole number, got null");
     }
+    const auto size = [](std::uint32_t pixels) {
+        if (pixels > static_cast<std::uint32_t>(std::numeric_limits<int>::max())) {
+            throw HostError::invalid(std::format("a window of {} pixels", pixels));
+        }
+        return static_cast<int>(pixels);
+    };
+    const auto default_size = width ? std::pair{size(*width), size(*height)} : std::pair{0, 0};
     // As `make_widget`: the wrapper goes with the object, and the reference sunk here is the one
     // the RefPtr counts.
-    auto* const window =
-        dynamic_cast<Gtk::Window*>(Glib::wrap(g_object_ref_sink(gtk_window_new())));
+    GtkWidget* const made = g_object_ref_sink(gtk_window_new());
+    auto* const window = dynamic_cast<Gtk::Window*>(Glib::wrap(made));
     if (window == nullptr) {
+        g_object_unref(made);
         throw HostError::failed("gtkmm is not initialized");
     }
     gtk_layer_init_for_window(window->gobj());
     gtk_layer_set_anchor(window->gobj(), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
     if (width) {
-        window->set_default_size(static_cast<int>(*width), static_cast<int>(*height));
+        window->set_default_size(default_size.first, default_size.second);
     }
     window->set_child(child);
     window->present();
@@ -70,13 +81,19 @@ Value icon_shown(Gtk::Image& image) {
         break;
     case Gtk::Image::Type::GICON:
         kind = "file";
-        if (const auto file_icon = std::dynamic_pointer_cast<Gio::FileIcon>(image.get_gicon())) {
-            value = Value(file_icon->get_file()->get_path());
+        if (const auto file_icon = std::dynamic_pointer_cast<Gio::FileIcon>(image.get_gicon());
+            file_icon && file_icon->get_file()) {
+            // A file that is not local has no path.
+            if (auto path = file_icon->get_file()->get_path(); !path.empty()) {
+                value = Value(std::move(path));
+            }
         }
         break;
     case Gtk::Image::Type::PAINTABLE:
         kind = "glyph";
-        value = Value(std::string(G_OBJECT_TYPE_NAME(image.get_paintable()->gobj())));
+        if (const auto paintable = image.get_paintable()) {
+            value = Value(std::string(G_OBJECT_TYPE_NAME(paintable->gobj())));
+        }
         break;
     default:
         break;

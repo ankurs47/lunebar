@@ -1,3 +1,5 @@
+#include "lunebar/contract/host_error.hpp"
+#include "lunebar/ui/test_support.hpp"
 #include "lunebar/ui/widgets.hpp"
 
 #include <glibmm/main.h>
@@ -32,4 +34,13 @@ TEST_CASE("a mapped widget is placed in its window", "[ui][geometry]") {
     CHECK(*geometry.get("width").as_f64() > 0.0);
     window.unset_child();
     window.destroy();
+}
+
+TEST_CASE("a test window takes both sizes or neither, and none too large", "[ui][test-window]") {
+    const auto label = ui::make_widget("label");
+    CHECK_THROWS_AS(ui::make_test_window(*label, 100U, std::nullopt), contract::HostError);
+    CHECK_THROWS_AS(ui::make_test_window(*label, 4'000'000'000U, 10U), contract::HostError);
+    const auto window = ui::make_test_window(*label, std::nullopt, 10U); // a lone height is ignored
+    CHECK(label->get_parent() == window.get());
+    ui::release(*window);
 }

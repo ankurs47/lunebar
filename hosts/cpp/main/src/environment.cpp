@@ -1,6 +1,7 @@
 #include "environment.hpp"
 
 #include "lunebar/builtins/builtins.hpp"
+#include "lunebar/core/text.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
 
 #include <glibmm/miscutils.h>
@@ -25,24 +26,33 @@ core::StringPairs environment_of(const std::optional<std::string>& user_gtk_them
     for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
         const std::string_view text(*entry);
         const auto equals = text.find('=');
-        if (equals == std::string_view::npos || equals == 0) {
+        if (equals == std::string_view::npos || equals == 0 || !core::is_valid_utf8(text)) {
             continue;
         }
         pairs.emplace_back(std::string(text.substr(0, equals)),
                            std::string(text.substr(equals + 1)));
     }
+    if (user_gtk_theme && core::is_valid_utf8(*user_gtk_theme)) {
+        pairs.emplace_back("GTK_THEME", *user_gtk_theme);
+    }
+    return pairs;
+}
+
+core::StringPairs child_environment(const std::optional<std::string>& user_gtk_theme) {
+    core::StringPairs pairs;
     if (user_gtk_theme) {
         pairs.emplace_back("GTK_THEME", *user_gtk_theme);
     }
     return pairs;
 }
 
-bridge::RuntimeInfo runtime_info(const ProcessFacts& facts) {
+bridge::RuntimeInfo runtime_info(const ProcessFacts& facts,
+                                 const std::optional<std::string>& user_gtk_theme) {
     return {.version = LUNEBAR_VERSION,
             .config_dir = facts.config_dir,
             .home_dir = Glib::get_home_dir(),
             .hostname = Glib::get_host_name(),
-            .env = environment_of(facts.user_gtk_theme),
+            .env = environment_of(user_gtk_theme),
             .test_file = facts.test_file,
             .display = facts.display};
 }
@@ -50,7 +60,9 @@ bridge::RuntimeInfo runtime_info(const ProcessFacts& facts) {
 } // namespace
 
 Environment::Environment(const Settings& settings)
-    : http_(scheduler_, std::format("Lunebar/{}", LUNEBAR_VERSION), settings.http_cache),
+    : user_gtk_theme_(settings.user_gtk_theme),
+      processes_(scheduler_, child_environment(user_gtk_theme_)),
+      http_(scheduler_, std::format("Lunebar/{}", LUNEBAR_VERSION), settings.http_cache),
       apps_(std::make_shared<platform::GioAppSource>(), pool_, scheduler_) {
     if (settings.keyring) {
         keyring_.emplace(scheduler_);
@@ -81,7 +93,7 @@ Environment::bridge_options(const ProcessFacts& facts, bool entry_keys,
         .apps = apps_,
         .launcher = launcher_,
         .entry_keys = entry_keys,
-        .info = runtime_info(facts),
+        .info = runtime_info(facts, user_gtk_theme_),
         .files = builtins::embedded_files(),
         .make_engine = [](contract::EngineHost& host) { return engine::make_quickjs_engine(host); },
         .on_exit = std::move(on_exit),

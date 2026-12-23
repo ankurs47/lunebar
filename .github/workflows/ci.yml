@@ -208,7 +208,7 @@ jobs:
         run: |
           status=0
           tests/js/run.py hosts/cpp/build-${{ matrix.name }}/main/lunebar > js-tests.log 2>&1 || status=$?
-          { echo '### JS tests on the C++ host'; echo; tail -1 js-tests.log; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### JS tests on the C++ host (no display: the widget tests skip)'; echo; tail -1 js-tests.log; } >> "$GITHUB_STEP_SUMMARY"
           tail -1 js-tests.log
           exit "$status"
 

@@ -65,13 +65,13 @@ int run_test(const std::filesystem::path& file, std::optional<std::string> user_
     const bool display = start_gtk_if_displayed();
     // No cache: a test's requests stay its own. No keyring: a test's secrets come from files, and
     // the user's keyring stays out of it.
-    Environment environment({.http_cache = std::nullopt, .keyring = false});
+    Environment environment({.http_cache = std::nullopt,
+                             .keyring = false,
+                             .user_gtk_theme = std::move(user_gtk_theme)});
     auto loop = Glib::MainLoop::create();
     std::optional<int> status;
-    const ProcessFacts facts{.config_dir = test_file.parent_path(),
-                             .test_file = test_file,
-                             .user_gtk_theme = std::move(user_gtk_theme),
-                             .display = display};
+    const ProcessFacts facts{
+        .config_dir = test_file.parent_path(), .test_file = test_file, .display = display};
     auto options = environment.bridge_options(
         facts, /*entry_keys=*/false,
         // The first status counts: a module that skips (77) and then stops by throwing stays
