@@ -30,6 +30,7 @@ HostError HostError::from_core(const core::Error& err) {
     case core::ErrorKind::Cancelled:
         return HostError::cancelled(err.what());
     case core::ErrorKind::TimedOut:
+    case core::ErrorKind::Missing:
     case core::ErrorKind::Failed:
         return HostError::failed(err.what());
     }
