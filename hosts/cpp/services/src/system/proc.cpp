@@ -29,7 +29,7 @@ std::string_view trimmed(std::string_view text) {
 std::vector<std::string_view> words(std::string_view line) {
     std::vector<std::string_view> found;
     while (!(line = trimmed(line)).empty()) {
-        const auto end = std::ranges::find_if(line, is_space);
+        const auto* const end = std::ranges::find_if(line, is_space);
         found.push_back(line.substr(0, static_cast<std::size_t>(end - line.begin())));
         line.remove_prefix(found.back().size());
     }
