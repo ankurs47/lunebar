@@ -1,7 +1,6 @@
 #include "lunebar/platform/png.hpp"
 
 #include <array>
-#include <vector>
 #include <zlib.h>
 
 namespace lunebar::platform {
@@ -10,6 +9,7 @@ namespace {
 
 constexpr std::array<char, 8> kSignature = {'\x89', 'P', 'N', 'G', '\r', '\n', '\x1a', '\n'};
 constexpr std::size_t kChannels = 4;
+constexpr std::uint32_t kMaxSide = 0x7FFFFFFF;
 
 void put_u32(std::string& out, std::uint32_t value) {
     for (const auto shift : {24U, 16U, 8U, 0U}) {
@@ -50,8 +50,11 @@ std::string scanlines(std::uint32_t width, std::uint32_t height,
 
 std::string encode_png(std::uint32_t width, std::uint32_t height,
                        std::span<const std::uint8_t> argb) {
-    if (width == 0 || height == 0 ||
-        argb.size() != static_cast<std::size_t>(width) * height * kChannels) {
+    // The sides are bounded as PNG bounds them, so the product of both fits 64 bits; the pixels'
+    // size is compared by division, which can't wrap.
+    const std::uint64_t pixels = std::uint64_t{width} * height;
+    if (width == 0 || height == 0 || width > kMaxSide || height > kMaxSide ||
+        argb.size() % kChannels != 0 || argb.size() / kChannels != pixels) {
         return {};
     }
     const auto raw = scanlines(width, height, argb);

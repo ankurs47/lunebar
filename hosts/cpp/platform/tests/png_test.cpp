@@ -77,6 +77,10 @@ TEST_CASE("a size that doesn't fit the pixels, or no size, is no PNG", "[png]") 
     CHECK(encode_png(2, 2, std::vector<std::uint8_t>(15)).empty());
     CHECK(encode_png(0, 1, {}).empty());
     CHECK(encode_png(1, 0, {}).empty());
+    // 2^31 by 2^31 pixels is 2^64 bytes of RGBA, which wraps to none.
+    CHECK(encode_png(0x80000000U, 0x80000000U, {}).empty());
+    CHECK(encode_png(0xFFFFFFFFU, 0xFFFFFFFFU, std::vector<std::uint8_t>(4)).empty());
+    CHECK(encode_png(0x40000000U, 0x40000000U, {}).empty());
 }
 
 TEST_CASE("the same pixels make the same bytes", "[png]") {
