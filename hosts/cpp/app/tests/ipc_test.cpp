@@ -44,6 +44,7 @@ public:
         address.sun_family = AF_UNIX;
         std::snprintf(address.sun_path, sizeof(address.sun_path), "%s", socket.c_str());
         fd_ = ::socket(AF_UNIX, SOCK_STREAM, 0);
+        REQUIRE(fd_ >= 0);
         REQUIRE(::bind(fd_, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0);
         REQUIRE(::listen(fd_, 1) == 0);
         thread_ = std::thread([this, reply = std::move(reply)] { serve(reply); });
@@ -276,6 +277,7 @@ TEST_CASE("a bar that never answers is given up on", "[app][ipc]") {
     address.sun_family = AF_UNIX;
     std::snprintf(address.sun_path, sizeof(address.sun_path), "%s", socket.c_str());
     const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    REQUIRE(fd >= 0);
     REQUIRE(::bind(fd, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0);
     REQUIRE(::listen(fd, 1) == 0);
     const auto reply = send(socket, Request::of("info"), 200ms);
