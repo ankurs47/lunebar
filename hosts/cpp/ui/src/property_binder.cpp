@@ -31,13 +31,6 @@ std::string with_dashes(std::string_view name) {
     return out;
 }
 
-// GLib reads a name to its first NUL, so `label\0x` would be `label`.
-void reject_nul(std::string_view text, std::string_view what) {
-    if (text.contains('\0')) {
-        throw HostError::invalid(std::format("{} can't hold a NUL character", what));
-    }
-}
-
 // A GValue of `type`, unset on every way out, a throw included.
 class ScopedValue {
 public:
@@ -59,7 +52,7 @@ Owned<GObject> property_object(GObject* owner, GParamSpec* spec) {
 }
 
 LocatedProperty locate_property(GObject* object, std::string_view name) {
-    reject_nul(name, "a property name");
+    contract::reject_nul(name, "a property name");
     const auto* const type_name = G_OBJECT_TYPE_NAME(object);
     if (const auto dot = name.find('.'); dot != std::string_view::npos) {
         const auto holder_name = name.substr(0, dot);

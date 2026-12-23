@@ -278,9 +278,7 @@ void emit_event(Gtk::Widget& widget, std::string_view event, const Value& value)
                 std::format("argument 3: expected a string, got {}", value.kind()));
         }
         auto& entry = require_kind<Gtk::Entry>(widget, "entry", event);
-        if (text->contains('\0')) {
-            throw HostError::invalid("input: the text can't hold a NUL character");
-        }
+        contract::reject_nul(*text, "input: the text");
         entry.set_text(std::string(*text));
     } else if (event == "submit") {
         require_kind<Gtk::Entry>(widget, "entry", event);

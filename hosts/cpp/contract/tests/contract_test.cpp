@@ -110,6 +110,17 @@ TEST_CASE("HostError maps kinds to JS error names and translates core::Error",
     REQUIRE(obj.get("reason").as_str() == "Offline");
 }
 
+TEST_CASE("reject_nul names the argument and passes text without NUL", "[contract][host_error]") {
+    CHECK_NOTHROW(reject_nul("a label", "a name"));
+    try {
+        reject_nul(std::string("a\0b", 3), "a name");
+        FAIL("a NUL was accepted");
+    } catch (const HostError& error) {
+        CHECK(error.kind() == HostErrorKind::Invalid);
+        CHECK(std::string(error.what()) == "a name can't hold a NUL character");
+    }
+}
+
 TEST_CASE("Value conversions, key order, and Args validation", "[contract][value]") {
     const Value obj = Value::object({
         {"first", Value(1)},
