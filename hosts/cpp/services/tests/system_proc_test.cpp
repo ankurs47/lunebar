@@ -154,7 +154,7 @@ TEST_CASE("the busiest by cpu over the tick", "[services][system]") {
     CHECK(found[1].cpu == 25.0);
     CHECK(found[2].name == "new"); // new counts from now
     CHECK(found[2].cpu == 0.0);
-    CHECK(found[2].memory == 99 * 4096);
+    CHECK(found[2].memory == std::uint64_t{99} * 4096);
 }
 
 TEST_CASE("a reused pid starts over and the list is short", "[services][system]") {
