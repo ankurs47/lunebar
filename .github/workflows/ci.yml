@@ -238,8 +238,13 @@ jobs:
             grep -oE '\[[A-Za-z0-9.,_-]+\]$' "$RUNNER_TEMP/findings.txt" | sort | uniq -c | sort -rn || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if grep -q 'No checks enabled' "$RUNNER_TEMP/tidy.txt"; then
-            echo "clang-tidy found no .clang-tidy"
+          # Without these a lost config or a regex that matches nothing reads as "0 findings".
+          if [ ! -f .clang-tidy ]; then
+            echo "hosts/cpp/.clang-tidy is missing"
+            exit 1
+          fi
+          if grep -q 'for 0 files' "$RUNNER_TEMP/tidy.txt"; then
+            echo "clang-tidy ran on no files"
             exit 1
           fi
           exit "$status"
