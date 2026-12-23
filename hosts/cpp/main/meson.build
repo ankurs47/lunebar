@@ -5,6 +5,7 @@ main_sources = files(
     'src/environment.cpp',
     'src/main.cpp',
     'src/service_fakes.cpp',
+    'src/system_fake.cpp',
     'src/test_host.cpp',
 )
 

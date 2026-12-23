@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lunebar/contract/generated/service_tables.hpp"
 #include "lunebar/core/scheduler.hpp"
 
 #include <chrono>
@@ -37,6 +38,9 @@ public:
 
     [[nodiscard]] static std::shared_ptr<Feeds> make(core::Scheduler& scheduler,
                                                      const std::vector<std::string_view>& names);
+    /// The feeds the table's fields name, in order of first use.
+    [[nodiscard]] static std::shared_ptr<Feeds>
+    for_table(core::Scheduler& scheduler, const contract::services::ServiceTable& table);
     ~Feeds();
 
     Feeds(const Feeds&) = delete;
