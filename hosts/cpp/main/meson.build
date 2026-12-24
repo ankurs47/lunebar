@@ -3,6 +3,7 @@
 # interfaces. No layer check: it is allowed to reach every layer.
 main_sources = files(
     'src/environment.cpp',
+    'src/fake_bus.cpp',
     'src/main.cpp',
     'src/service_fakes.cpp',
     'src/system_fake.cpp',
@@ -18,6 +19,7 @@ lunebar_exe = executable(
         builtins_dep,
         cli11_dep,
         engine_dep,
+        fakes_dep,
         platform_dep,
         services_dep,
     ],

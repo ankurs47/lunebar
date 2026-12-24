@@ -1,0 +1,102 @@
+#include "lunebar/fakes/fake_object.hpp"
+#include "lunebar/platform/dbus/call.hpp"
+#include "lunebar/platform/dbus/names.hpp"
+
+#include "dbus_world.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace lunebar;
+using namespace lunebar::platform::dbus;
+using lunebar::testing::World;
+
+namespace {
+
+constexpr auto kDaemon = "org.example.Daemon";
+constexpr auto kDaemonPath = "/org/example/Daemon";
+constexpr auto kDaemonXml = R"(<node>
+  <interface name="org.example.Daemon">
+    <method name="List"><arg type="s" direction="out"/></method>
+    <method name="Mute"><arg type="b" direction="in"/></method>
+    <property name="Level" type="u" access="readwrite"/>
+  </interface>
+</node>)";
+
+Object daemon(std::string iface = kDaemon) {
+    return {.name = kDaemon, .path = kDaemonPath, .iface = std::move(iface)};
+}
+
+std::string text_of(const Glib::VariantContainerBase& reply) {
+    return reply.print().raw();
+}
+
+} // namespace
+
+TEST_CASE("a scripted object answers what the test set and records the calls",
+          "[platform][dbus][fakes]") {
+    World w;
+    if (!w.bus) {
+        SKIP("no dbus-daemon");
+    }
+    const auto server = w.bus->connect();
+    NameOwner owner(server, kDaemon, [](bool) {});
+    fakes::FakeObject object(server, kDaemonPath, kDaemonXml);
+    object.reply("List", "('one',)");
+    const auto client = w.bus->connect();
+    const auto listed = w.wait(call(w.scheduler, client, daemon(), "List", {},
+                                    CallMode::NoAutoStart, w.scope.stop_token()));
+    REQUIRE(listed.value);
+    CHECK(text_of(*listed.value) == "('one',)");
+    const auto unset =
+        w.wait(call(w.scheduler, client, daemon(), "Mute",
+                    Glib::VariantContainerBase::create_tuple(Glib::Variant<bool>::create(true)),
+                    CallMode::NoAutoStart, w.scope.stop_token()));
+    REQUIRE(unset.value);
+    CHECK(text_of(*unset.value) == "()");
+    CHECK(object.calls() == std::vector<std::string>{"List ()", "Mute (true,)"});
+}
+
+TEST_CASE("a scripted property is read, written and announced", "[platform][dbus][fakes]") {
+    World w;
+    if (!w.bus) {
+        SKIP("no dbus-daemon");
+    }
+    const auto server = w.bus->connect();
+    NameOwner owner(server, kDaemon, [](bool) {});
+    fakes::FakeObject object(server, kDaemonPath, kDaemonXml);
+    object.set_property("Level", "uint32 7", false);
+    const auto client = w.bus->connect();
+    const auto get = [&](const char* property) {
+        return w.wait(call(w.scheduler, client, daemon("org.freedesktop.DBus.Properties"), "Get",
+                           Glib::VariantContainerBase::create_tuple(
+                               {Glib::Variant<Glib::ustring>::create(kDaemon),
+                                Glib::Variant<Glib::ustring>::create(property)}),
+                           CallMode::NoAutoStart, w.scope.stop_token()));
+    };
+    const auto read = get("Level");
+    REQUIRE(read.value);
+    CHECK(text_of(*read.value) == "(<uint32 7>,)");
+    const auto set = w.wait(call(
+        w.scheduler, client, daemon("org.freedesktop.DBus.Properties"), "Set",
+        Glib::VariantContainerBase::create_tuple(
+            {Glib::Variant<Glib::ustring>::create(kDaemon),
+             Glib::Variant<Glib::ustring>::create("Level"),
+             Glib::Variant<Glib::VariantBase>::create(Glib::Variant<std::uint32_t>::create(9))}),
+        CallMode::NoAutoStart, w.scope.stop_token()));
+    REQUIRE(set.value);
+    CHECK(object.calls() == std::vector<std::string>{"set Level 9"});
+    CHECK(text_of(*get("Level").value) == "(<uint32 9>,)");
+}
+
+TEST_CASE("a scripted object refuses what GLib refuses", "[platform][dbus][fakes]") {
+    World w;
+    if (!w.bus) {
+        SKIP("no dbus-daemon");
+    }
+    CHECK_THROWS(fakes::FakeObject(w.bus->connect(), kDaemonPath, "<node/>"));
+    CHECK_THROWS(fakes::FakeObject(w.bus->connect(), kDaemonPath, "not xml"));
+    fakes::FakeObject object(w.bus->connect(), kDaemonPath, kDaemonXml);
+    CHECK_THROWS(object.reply("List", "('unclosed"));
+    CHECK_THROWS_AS(object.reply("List", "'not a tuple'"), std::invalid_argument);
+    CHECK_THROWS(object.set_property("Level", "(", false));
+}

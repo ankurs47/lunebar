@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace lunebar::testing {
+namespace lunebar::fakes {
 
 inline constexpr auto kName = "org.lunebar.Test";
 inline constexpr auto kPath = "/org/lunebar/Test";
@@ -57,6 +57,8 @@ public:
     void own_name(bool owned);
     /// Sets `Count` and tells whoever listens that it changed.
     void set_count(std::uint32_t count);
+    /// What `Name` reads as from now on (a notification daemon's name, `test` until then).
+    void set_server(std::string name) { *server_ = std::move(name); }
 
     [[nodiscard]] const platform::dbus::Connection& connection() const { return connection_; }
 
@@ -67,7 +69,8 @@ private:
     unsigned registration_ = 0;
     unsigned manager_registration_ = 0;
     std::shared_ptr<std::uint32_t> count_ = std::make_shared<std::uint32_t>(0);
+    std::shared_ptr<std::string> server_ = std::make_shared<std::string>("test");
     std::optional<platform::dbus::NameOwner> name_;
 };
 
-} // namespace lunebar::testing
+} // namespace lunebar::fakes
