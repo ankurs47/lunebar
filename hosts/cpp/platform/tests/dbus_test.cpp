@@ -1,4 +1,5 @@
 #include "lunebar/platform/dbus/names.hpp"
+#include "lunebar/platform/dbus/proxy_set.hpp"
 #include "lunebar/platform/dbus/watched_proxy.hpp"
 
 #include "dbus_world.hpp"
@@ -298,4 +299,44 @@ TEST_CASE("a watched proxy calls back until dropped, and lets the proxy go", "[p
     service.own_name(true);
     w.loop.pump_for(50ms);
     CHECK(seen.size() == reports); // nothing after the drop
+}
+
+TEST_CASE("a proxy set follows the paths wanted and no others", "[platform][dbus]") {
+    World w;
+    if (!w.bus) {
+        SKIP("no dbus-daemon");
+    }
+    fakes::FakeService service(w.bus->connect());
+    service.own_name(true);
+    int changes = 0;
+    const auto set = ProxySet::make(w.scheduler, Bus::given(w.bus->connect()), fakes::kName,
+                                    fakes::kName, [&changes] { ++changes; });
+    set->sync({fakes::kPath, "/org/lunebar/Absent"});
+    REQUIRE(w.loop.pump([&] { return set->settled(); }));
+    CHECK(set->paths().contains(fakes::kPath));
+    CHECK(set->get(fakes::kPath));
+    CHECK(changes >= 1);
+
+    gpointer weak = set->get(fakes::kPath)->gobj();
+    g_object_add_weak_pointer(G_OBJECT(weak), &weak);
+    set->sync({});
+    CHECK(set->paths().empty());
+    CHECK(weak == nullptr);
+}
+
+TEST_CASE("a proxy set cleared while making stops making", "[platform][dbus]") {
+    World w;
+    if (!w.bus) {
+        SKIP("no dbus-daemon");
+    }
+    int changes = 0;
+    const auto set = ProxySet::make(w.scheduler, Bus::given(w.bus->connect()), fakes::kName,
+                                    fakes::kName, [&changes] { ++changes; });
+    set->sync({fakes::kPath});
+    CHECK_FALSE(set->settled());
+    set->clear();
+    CHECK(set->settled());
+    w.loop.pump_for(100ms);
+    CHECK(changes == 0);
+    CHECK(set->paths().empty());
 }

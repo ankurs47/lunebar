@@ -11,6 +11,7 @@ platform_sources = files(
     'src/dbus/names.cpp',
     'src/dbus/objects.cpp',
     'src/dbus/properties.cpp',
+    'src/dbus/proxy_set.cpp',
     'src/dbus/variant.cpp',
     'src/dbus/watched_proxy.cpp',
     'src/glib_scheduler.cpp',

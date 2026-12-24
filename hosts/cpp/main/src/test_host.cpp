@@ -3,6 +3,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/test_support.hpp"
 
+#include "battery_fake.hpp"
 #include "sensors_fake.hpp"
 #include "system_fake.hpp"
 
@@ -66,6 +67,7 @@ core::AppEntry app_entry(const Value& value) {
 TestHost::TestHost(bridge::Bridge& bridge, core::FileWatcher& watcher,
                    std::span<const contract::EmbeddedFile> embedded)
     : bridge_(bridge), watcher_(watcher), embedded_(embedded) {
+    fakes_.add("battery", std::make_unique<BatteryFake>(bridge.services()));
     fakes_.add("sensors", std::make_unique<SensorsFake>(bridge.services()));
     fakes_.add("system", std::make_unique<SystemFake>(bridge.services()));
 }
