@@ -69,6 +69,19 @@ core::Task<void> Setter::run(std::stop_token /*stop*/, std::weak_ptr<Setter> wea
     }
 }
 
+void Setter::send_logged(std::string what, Write write) {
+    tasks_.spawn(log_failure, target_, std::move(what), std::move(write));
+}
+
+core::Task<void> Setter::log_failure(std::stop_token /*stop*/, std::string target, std::string what,
+                                     Write sent) {
+    try {
+        co_await std::move(sent);
+    } catch (const core::Error& error) {
+        core::log_warn(target, "{} failed: {}", what, error.what());
+    }
+}
+
 // Sends the value that waited, if any; otherwise the key is idle again.
 void Setter::answered(const std::string& key) {
     const auto slot = slots_.find(key);

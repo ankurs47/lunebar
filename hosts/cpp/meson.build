@@ -189,12 +189,14 @@ if get_option('tests')
 
     main_test_exe = executable(
         'main_test',
+        'main/src/audio_fake.cpp',
         'main/src/battery_fake.cpp',
         'main/src/brightness_fake.cpp',
         'main/src/power_fake.cpp',
         'main/src/sensors_fake.cpp',
         'main/src/service_fakes.cpp',
         'main/src/system_fake.cpp',
+        'main/tests/audio_fake_test.cpp',
         'main/tests/battery_fake_test.cpp',
         'main/tests/brightness_fake_test.cpp',
         'main/tests/power_fake_test.cpp',
@@ -209,6 +211,11 @@ if get_option('tests')
 
     services_test_exe = executable(
         'services_test',
+        'services/tests/audio_convert_test.cpp',
+        'services/tests/audio_pulse_test.cpp',
+        'services/tests/audio_service_test.cpp',
+        'services/tests/audio_tables_test.cpp',
+        'services/tests/audio_writes_test.cpp',
         'services/tests/battery_convert_test.cpp',
         'services/tests/battery_service_test.cpp',
         'services/tests/battery_upower_test.cpp',
@@ -262,6 +269,7 @@ if get_option('tests')
         'platform/tests/dbus_variant_test.cpp',
         'platform/tests/fake_object_test.cpp',
         'platform/tests/fake_server_test.cpp',
+        'platform/tests/pulse_test.cpp',
         include_directories: [lunebar_inc, include_directories('platform/tests')],
         dependencies: [platform_dep, fakes_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
@@ -320,6 +328,7 @@ if get_option('tests')
             '--allow-system', 'sigc++',
             '--allow-system', 'libsoup',
             '--allow-system', 'libsecret',
+            '--allow-system', 'pulse/',
             # D-Bus values cross as JSON.
             '--allow-system', 'nlohmann/',
             # POSIX: a secret file is checked on the descriptor it is read from.
