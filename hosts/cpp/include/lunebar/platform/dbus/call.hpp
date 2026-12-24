@@ -33,16 +33,18 @@ enum class CallMode : unsigned char {
     Interactive,
 };
 
-/// A call's reply, or the remote error with its `GDBus.Error:` prefix stripped; `kTimeout` at most.
+/// A call's reply, or the remote error with its `GDBus.Error:` prefix stripped; `limit` at most
+/// (`kTimeout` unless the call is one that waits on a person or a device).
 [[nodiscard]] core::Task<Glib::VariantContainerBase>
 call(core::Scheduler& scheduler, Connection connection, Object at, std::string method,
-     Glib::VariantContainerBase params, CallMode mode, std::stop_token stop);
+     Glib::VariantContainerBase params, CallMode mode, std::stop_token stop,
+     std::chrono::milliseconds limit = kTimeout);
 
 /// A call on the proxy's own object.
-[[nodiscard]] core::Task<Glib::VariantContainerBase> call_on(core::Scheduler& scheduler,
-                                                             Proxy proxy, std::string method,
-                                                             Glib::VariantContainerBase params,
-                                                             std::stop_token stop);
+[[nodiscard]] core::Task<Glib::VariantContainerBase>
+call_on(core::Scheduler& scheduler, Proxy proxy, std::string method,
+        Glib::VariantContainerBase params, std::stop_token stop,
+        std::chrono::milliseconds limit = kTimeout);
 
 /// A proxy for `at`, never starting its service. `extra` adds to the flags; `limit` is how long to
 /// wait ("no answer from <name>"). An unowned name gives a proxy with no properties. The proxy
