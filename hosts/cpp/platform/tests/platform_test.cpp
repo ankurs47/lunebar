@@ -375,7 +375,7 @@ TEST_CASE("gio_call carries a value and translates a throwing start", "[platform
                    std::optional<ErrorKind>& err) -> Task<void> {
         try {
             out = co_await platform::gio_call(
-                s, 2s, std::stop_token{},
+                s, 30s, std::stop_token{},
                 [p](const Gio::SlotAsyncReady& slot, const Glib::RefPtr<Gio::Cancellable>& c) {
                     p->wait_async(slot, c);
                 },
@@ -394,7 +394,8 @@ TEST_CASE("gio_call carries a value and translates a throwing start", "[platform
             err = e.kind();
         }
     }(proc, sched, value, failure));
-    REQUIRE(loop.pump([&] { return failure.has_value(); }));
+    // A real process start: the sanitizer builds on a busy runner need more than the default 2 s.
+    REQUIRE(loop.pump([&] { return failure.has_value(); }, 30s));
     REQUIRE(value == 42);
     REQUIRE(failure == ErrorKind::Failed);
     loop.reap(proc);
