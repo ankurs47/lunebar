@@ -11,6 +11,7 @@ services_sources = files(
     'src/sensors/hwmon.cpp',
     'src/sensors/service.cpp',
     'src/service.cpp',
+    'src/setter.cpp',
     'src/system/disks.cpp',
     'src/system/monitor.cpp',
     'src/system/proc.cpp',

@@ -3,8 +3,11 @@
 #include "lunebar/contract/generated/service_tables.hpp"
 #include "lunebar/contract/value.hpp"
 #include "lunebar/core/scheduler.hpp"
+#include "lunebar/core/task.hpp"
 #include "lunebar/services/feeds.hpp"
+#include "lunebar/services/options.hpp"
 #include "lunebar/services/published.hpp"
+#include "lunebar/services/setter.hpp"
 
 #include <functional>
 #include <memory>
@@ -133,12 +136,33 @@ public:
     }
     [[nodiscard]] const std::shared_ptr<Feeds>& feeds() const noexcept { return feeds_; }
 
+    /// An async method's result: `outcome` once it is done, as the service's `action` failing or
+    /// null. The feed is held for the call's whole life (a pairing or join waits up to a minute),
+    /// then lingers as after any reader; a cancelled call drops the lease with the coroutine. The
+    /// lease and the service's name are taken here, not in the coroutine, which outlives `this`.
+    [[nodiscard]] core::Task<contract::Value> run_async(std::string action, std::string feed,
+                                                        Write outcome) {
+        return run_held(feeds_->acquire(feed), std::string(published_->table().name),
+                        std::move(action), std::move(outcome));
+    }
+
     void republish() { published_->publish(values_(backend_->snapshot())); }
     /// As `republish`, but the fields stay pending until the backend's first snapshot: for an
     /// option that changes what the table publishes.
     void refresh() { published_->refresh(values_(backend_->snapshot())); }
 
 private:
+    static core::Task<contract::Value> run_held(std::optional<Lease> lease, std::string service,
+                                                std::string action, Write outcome) {
+        const auto held = std::move(lease);
+        try {
+            co_await std::move(outcome);
+        } catch (const core::Error& error) {
+            throw action_failed(service, action, error.what());
+        }
+        co_return contract::Value();
+    }
+
     Backed(std::shared_ptr<Published> published, std::shared_ptr<Feeds> feeds,
            std::shared_ptr<Backend> backend, FollowOf follow_of, Values values)
         : published_(std::move(published)), feeds_(std::move(feeds)), backend_(std::move(backend)),

@@ -214,6 +214,7 @@ if get_option('tests')
         'services/tests/registry_test.cpp',
         'services/tests/sensors_hwmon_test.cpp',
         'services/tests/sensors_service_test.cpp',
+        'services/tests/setter_test.cpp',
         'services/tests/system_proc_test.cpp',
         'services/tests/system_reading_test.cpp',
         'services/tests/system_service_test.cpp',
