@@ -3,6 +3,7 @@
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/primitives.hpp"
 #include "lunebar/core/process.hpp"
+#include "lunebar/core/repeating_timer.hpp"
 #include "lunebar/core/task.hpp"
 #include "lunebar/core/thread_pool.hpp"
 #include "lunebar/core/types.hpp"
@@ -676,4 +677,37 @@ TEST_CASE("await_callback resumes with the value, error, or Cancelled", "[core][
         REQUIRE_FALSE(probe.value);
         REQUIRE_FALSE(probe.failure);
     }
+}
+
+TEST_CASE("a repeating timer calls every period until stopped", "[core][timer]") {
+    lunebar::testing::FakeScheduler scheduler;
+    lunebar::core::RepeatingTimer timer;
+    int calls = 0;
+    timer.start(scheduler, std::chrono::seconds(1), [&] { ++calls; });
+    CHECK(timer.active());
+    scheduler.advance(std::chrono::milliseconds(900));
+    CHECK(calls == 0);
+    scheduler.advance(std::chrono::milliseconds(100));
+    CHECK(calls == 1);
+    scheduler.advance(std::chrono::seconds(2));
+    CHECK(calls == 3);
+    timer.stop();
+    CHECK_FALSE(timer.active());
+    scheduler.advance(std::chrono::seconds(5));
+    CHECK(calls == 3);
+}
+
+TEST_CASE("a repeating timer may be stopped by its own call and replaced", "[core][timer]") {
+    lunebar::testing::FakeScheduler scheduler;
+    lunebar::core::RepeatingTimer timer;
+    int calls = 0;
+    timer.start(scheduler, std::chrono::seconds(1), [&] {
+        ++calls;
+        timer.stop();
+    });
+    scheduler.advance(std::chrono::seconds(3));
+    CHECK(calls == 1);
+    timer.start(scheduler, std::chrono::seconds(1), [&] { calls += 10; });
+    scheduler.advance(std::chrono::seconds(1));
+    CHECK(calls == 11);
 }
