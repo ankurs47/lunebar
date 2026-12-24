@@ -1,5 +1,6 @@
 fakes_sources = files(
     'src/fake_object.cpp',
+    'src/fake_server.cpp',
     'src/private_bus.cpp',
 )
 

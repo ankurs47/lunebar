@@ -5,7 +5,9 @@
 #include "lunebar/ui/styles.hpp"
 
 #include "fake_bus.hpp"
+#include "fake_http.hpp"
 #include "service_fakes.hpp"
+#include "socket_server.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -65,6 +67,8 @@ public:
                                               contract::bindings::EventEmitter events) override;
 
 private:
+    SocketServer& socket_server(std::uint32_t id);
+
     bridge::Bridge& bridge_;
     core::FileWatcher& watcher_;
     std::span<const contract::EmbeddedFile> embedded_;
@@ -72,6 +76,7 @@ private:
     std::vector<std::filesystem::path> folders_;
     ServiceFakes fakes_;
     FakeBus bus_;
+    FakeHttp http_;
     std::unique_ptr<ui::Styles> styles_;
     std::vector<std::string> style_errors_;
 };
